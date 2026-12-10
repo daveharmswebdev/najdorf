@@ -3,7 +3,7 @@
 
 export type Kind = "business" | "functional" | "non-functional" | "infrastructure";
 /** A decision. An amendment does not change it: it is a history entry (docs/plan.md section 4). */
-export type Lifecycle = "proposed" | "accepted" | "retired";
+export type Lifecycle = "proposed" | "accepted" | "rejected" | "retired";
 
 export const KINDS: readonly Kind[] = ["business", "functional", "non-functional", "infrastructure"];
 
@@ -19,7 +19,8 @@ export interface Client {
   group?: string;
   label?: string;
   excluded?: string;
-  text_sha: string;
+  /** Fingerprint of the text a person last reviewed the wording against. None on a proposal. */
+  text_sha?: string;
 }
 
 export interface Criterion {
@@ -28,6 +29,10 @@ export interface Criterion {
   lifecycle: Lifecycle;
   /** yyyy-mm-dd: when a person accepted it. */
   accepted?: string;
+  /** Why it was rejected or retired. */
+  reason?: string;
+  /** D7: verified by hand, with date and who. */
+  signoff?: { date: string; by: string; note: string };
 }
 
 export interface HistoryEntry {
@@ -37,6 +42,13 @@ export interface HistoryEntry {
   ref?: string;
   issue?: number;
   legacy?: boolean;
+  /** Absent once decided. "proposed": waiting for a person. */
+  state?: "proposed" | "rejected";
+  accepted?: string;
+  /** An amendment's new text. */
+  text?: string;
+  retire_criteria?: string[];
+  reason?: string;
 }
 
 export interface Requirement {

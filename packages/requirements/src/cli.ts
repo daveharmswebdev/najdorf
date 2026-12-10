@@ -1,48 +1,60 @@
 #!/usr/bin/env node
 // `req`: the command-line front end to the requirements library (docs/plan.md 5a).
 //
-// Read commands, built in phase 1: list, show, check, render.
-//
-// Write commands come in phase 4: propose, amend, accept, retire, stamp, signoff. They will be
-// plain functions in this package (beside query.ts), each loading the file, applying one change,
-// running check() on the whole result and writing atomically, then re-rendering docs/requirements.md.
-// accept, retire, stamp and signoff are "you only": interactive confirmation here, never exposed
-// through MCP, and denied to agents by a hook.
-//
-// The MCP server also comes in phase 4: a thin adapter (src/mcp.ts) over the same functions,
-// always answering with the same response object as JSON.
-import { parseArgs } from "node:util";
+// Read:            list, show, check, render
+// Anyone writes:   propose, amend
+// A person only:   accept, reject, retire, stamp, signoff. These show the exact text and ask for
+//                  confirmation at a terminal; with no terminal they refuse. The MCP server
+//                  (src/mcp.ts) does not offer them, and a hook denies them to agents.
+// Later:           status, trace (phase 4, once tagged tests and CI results exist).
+import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
+import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { check } from "./check.ts";
+import { commit } from "./commit.ts";
 import { findRoot, pathsFor, readIfExists, readJson, writeAtomic, type Paths } from "./load.ts";
 import { list, show, type ListRow, type ShowResult } from "./query.ts";
 import { renderMarkdown } from "./render.ts";
 import { exitCode, respond, UsageError, type Response } from "./response.ts";
-import type { RequirementsFile } from "./types.ts";
+import type { Requirement, RequirementsFile } from "./types.ts";
 import { schemaErrors } from "./validate.ts";
+import { accept, amend, pending, propose, reject, retire, signoff, stamp, type Changed, type Pending, type Wording } from "./write.ts";
 
-const WRITE_COMMANDS = ["propose", "amend", "accept", "retire", "stamp", "signoff", "status", "trace"];
+const LATER = ["status", "trace"];
 
 const HELP = `req: the project's requirements (requirements/requirements.json)
 
 Usage: pnpm req <command> [options]
 
-Read commands
+Read
   list [--kind FR] [--lifecycle accepted] [--group "Playing games"]
-                     one line per requirement
-  show <ID>          one requirement in full (FR-3, or a criterion: FR-3.b)
-  check              what CI runs: schema, cross-references, wording stamps,
-                     docs/requirements.md up to date. Exits 1 on any problem
-  render             regenerate docs/requirements.md from the JSON
+  show <ID>              a requirement (FR-3) or a criterion (FR-3.b)
+  check                  what CI runs; exits 1 on any problem
+  render                 regenerate docs/requirements.md
+
+Propose (anyone, agents included)
+  propose --kind FR --text "…" --source BR-1 --criterion "…" [--criterion "…"]
+          [--title "…"] [--section fr-…] (--group "…" --label "…" | --excluded "…")
+  amend <ID> [--text "…"] [--add-criterion "…"] [--retire-criterion FR-3.c]
+             [--ref A13] [--issue 12]
+
+Decide (a person at a terminal only)
+  accept <ID>            make what is pending on FR-3 (or one criterion, FR-3.b) a promise
+  reject <ID> --reason "…"
+  retire <ID> --reason "…"
+  stamp <ID> [--group "…" --label "…" | --excluded "…"]
+                         confirm the client wording fits the current text
+  signoff <criterion> --note "…"
+                         record a criterion verified by hand (D7)
 
 Options
-  --json             answer with the response object as JSON
-  --file <path>      use this requirements.json instead of finding it
+  --json                 answer with the response object as JSON
+  --file <path>          use this requirements.json instead of finding it
 
-Exit codes: 0 ok, 1 problems found, 2 bad usage.
-Coming later: status and trace (phase 3); propose, amend, accept, retire,
-stamp and signoff (phase 4).`;
+Writes re-render docs/requirements.md. Exit codes: 0 ok, 1 problems, 2 bad usage.
+Later: status and trace (phase 4).`;
 
 export interface RunResult {
   stdout: string;
@@ -50,21 +62,74 @@ export interface RunResult {
   code: number;
 }
 
-export function run(argv: string[], cwd: string = process.cwd()): RunResult {
+/** What the CLI needs from the outside world; tests replace it. */
+export interface Deps {
+  /** A person is at a terminal (stdin is a TTY). Person-only commands refuse otherwise. */
+  interactive: boolean;
+  /** Shows the text, asks the question, resolves true on yes. */
+  confirm: (preview: string, question: string) => Promise<boolean>;
+  today: string;
+  /** Who is signing off (git user.name). */
+  who: () => string;
+}
+
+export function localDate(d: Date = new Date()): string {
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function processDeps(): Deps {
+  return {
+    interactive: Boolean(process.stdin.isTTY && process.stdout.isTTY),
+    today: localDate(),
+    who: () => {
+      try {
+        return execFileSync("git", ["config", "user.name"], { encoding: "utf8" }).trim();
+      } catch {
+        return "";
+      }
+    },
+    confirm: async (preview, question) => {
+      process.stdout.write(`${preview}\n\n`);
+      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      try {
+        const answer = await rl.question(`${question} [y/N] `);
+        return /^y(es)?$/i.test(answer.trim());
+      } finally {
+        rl.close();
+      }
+    },
+  };
+}
+
+const OPTIONS = {
+  json: { type: "boolean", default: false },
+  help: { type: "boolean", short: "h", default: false },
+  file: { type: "string" },
+  kind: { type: "string" },
+  lifecycle: { type: "string" },
+  group: { type: "string" },
+  label: { type: "string" },
+  excluded: { type: "string" },
+  title: { type: "string" },
+  text: { type: "string" },
+  section: { type: "string" },
+  source: { type: "string", multiple: true },
+  criterion: { type: "string", multiple: true },
+  "add-criterion": { type: "string", multiple: true },
+  "retire-criterion": { type: "string", multiple: true },
+  ref: { type: "string" },
+  issue: { type: "string" },
+  reason: { type: "string" },
+  note: { type: "string" },
+} as const;
+
+type Values = ReturnType<typeof parseArgs<{ options: typeof OPTIONS; allowPositionals: true }>>["values"];
+
+export async function run(argv: string[], cwd: string = process.cwd(), deps: Deps = processDeps()): Promise<RunResult> {
   let parsed;
   try {
-    parsed = parseArgs({
-      args: argv,
-      allowPositionals: true,
-      options: {
-        json: { type: "boolean", default: false },
-        help: { type: "boolean", short: "h", default: false },
-        file: { type: "string" },
-        kind: { type: "string" },
-        lifecycle: { type: "string" },
-        group: { type: "string" },
-      },
-    });
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: OPTIONS });
   } catch (e) {
     return usage("req", (e as Error).message, argv.includes("--json"));
   }
@@ -75,9 +140,7 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   if (values.help || command === undefined || command === "help") {
     return { stdout: `${HELP}\n`, stderr: "", code: command === undefined && !values.help ? 2 : 0 };
   }
-  if (WRITE_COMMANDS.includes(command)) {
-    return usage(command, `"${command}" is not built yet (see docs/plan.md section 7)`, json);
-  }
+  if (LATER.includes(command)) return usage(command, `"${command}" is not built yet (phase 4, see docs/plan.md section 7)`, json);
 
   let paths: Paths;
   if (values.file) {
@@ -98,45 +161,78 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   }
 
   try {
+    if (command === "check") {
+      const result = check({ data, rendered: readIfExists(paths.rendered) });
+      const response = respond(command, result.summary, result);
+      return finish(response, json, () =>
+        response.ok
+          ? `requirements.json is valid: ${result.summary.requirements} requirements, ${result.summary.criteria} acceptance criteria. docs/requirements.md is up to date.`
+          : `${response.errors.length} problem${response.errors.length === 1 ? "" : "s"} found.`,
+      );
+    }
+
+    const invalid = schemaErrors(data);
+    if (invalid.length) {
+      return finish(respond(command, null, { errors: invalid }), json, () => "requirements.json does not match the schema; nothing done. Run req check.");
+    }
+    const file = data as RequirementsFile;
+
     switch (command) {
-      case "check": {
-        const result = check({ data, rendered: readIfExists(paths.rendered) });
-        const response = respond(command, result.summary, result);
-        return finish(response, json, () =>
-          response.ok
-            ? `requirements.json is valid: ${result.summary.requirements} requirements, ${result.summary.criteria} acceptance criteria. docs/requirements.md is up to date.`
-            : `${response.errors.length} problem${response.errors.length === 1 ? "" : "s"} found.`,
-        );
-      }
       case "render": {
-        const errors = schemaErrors(data);
-        if (errors.length) return finish(respond(command, null, { errors }), json, () => "Nothing written: the file does not match the schema.");
-        const markdown = renderMarkdown(data as RequirementsFile);
+        const markdown = renderMarkdown(file);
         const changed = readIfExists(paths.rendered) !== markdown;
         if (changed) writeAtomic(paths.rendered, markdown);
-        const response = respond(command, { path: "docs/requirements.md", changed });
-        return finish(response, json, () =>
+        return finish(respond(command, { path: "docs/requirements.md", changed }), json, () =>
           changed ? "Wrote docs/requirements.md." : "docs/requirements.md was already up to date.",
         );
       }
-      case "list":
+      case "list": {
+        none(rest, "list");
+        const filter: { kind?: string; lifecycle?: string; group?: string } = {};
+        if (values.kind !== undefined) filter.kind = values.kind;
+        if (values.lifecycle !== undefined) filter.lifecycle = values.lifecycle;
+        if (values.group !== undefined) filter.group = values.group;
+        const rows = list(file, filter);
+        return finish(respond(command, rows), json, () => formatList(rows));
+      }
       case "show": {
-        const errors = schemaErrors(data);
-        if (errors.length) return finish(respond(command, null, { errors }), json, () => "requirements.json does not match the schema; run req check.");
-        const file = data as RequirementsFile;
-        if (command === "list") {
-          if (rest.length) throw new UsageError(`list takes no arguments, got "${rest.join(" ")}"`);
-          const filter: { kind?: string; lifecycle?: string; group?: string } = {};
-          if (values.kind !== undefined) filter.kind = values.kind;
-          if (values.lifecycle !== undefined) filter.lifecycle = values.lifecycle;
-          if (values.group !== undefined) filter.group = values.group;
-          const rows = list(file, filter);
-          return finish(respond(command, rows), json, () => formatList(rows));
-        }
-        if (rest.length !== 1 || !rest[0]) throw new UsageError("show takes one ID, e.g. req show FR-3");
-        const result = show(file, rest[0]);
+        const result = show(file, one(rest, "show"));
         return finish(respond(command, result), json, () => formatShow(result));
       }
+      case "propose": {
+        none(rest, "propose");
+        const input: Parameters<typeof propose>[1] = { kind: values.kind ?? "", text: values.text ?? "", ...wording(values) };
+        if (values.title !== undefined) input.title = values.title;
+        if (values.section !== undefined) input.section = values.section;
+        if (values.source) input.sources = values.source;
+        if (values.criterion) input.criteria = values.criterion;
+        const changed = propose(file, input, deps.today);
+        return written(command, paths, changed, json, (d) => `Proposed ${d.id}${d.criteria.length ? ` with ${d.criteria.join(", ")}` : ""}. It is a draft until a person accepts it.`);
+      }
+      case "amend": {
+        const id = one(rest, "amend");
+        const input: Parameters<typeof amend>[2] = {};
+        if (values.text !== undefined) input.text = values.text;
+        if (values["add-criterion"]) input.addCriteria = values["add-criterion"];
+        if (values["retire-criterion"]) input.retireCriteria = values["retire-criterion"];
+        if (values.ref !== undefined) input.ref = values.ref;
+        if (values.issue !== undefined) input.issue = issueNumber(values.issue);
+        const changed = amend(file, id, input, deps.today);
+        return written(command, paths, changed, json, (d) =>
+          [
+            d.version !== null ? `Proposed amendment v${d.version} of ${d.id}. Its accepted text still binds until a person accepts the change.` : `Revised the draft of ${d.id}.`,
+            d.added.length ? `Added proposed criteria: ${d.added.join(", ")}.` : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+        );
+      }
+      case "accept":
+      case "reject":
+      case "retire":
+      case "stamp":
+      case "signoff":
+        return await decide(command, one(rest, command), file, paths, values, deps, json);
       default:
         throw new UsageError(`unknown command "${command}"; run req --help`);
     }
@@ -146,19 +242,150 @@ export function run(argv: string[], cwd: string = process.cwd()): RunResult {
   }
 }
 
+/** The person-only commands: refuse without a terminal, show the exact text, ask, then write. */
+async function decide(
+  command: "accept" | "reject" | "retire" | "stamp" | "signoff",
+  id: string,
+  file: RequirementsFile,
+  paths: Paths,
+  values: Values,
+  deps: Deps,
+  json: boolean,
+): Promise<RunResult> {
+  if (!deps.interactive) {
+    throw new UsageError(`"${command}" needs a person at a terminal: only a person makes or withdraws a promise. Run it yourself: pnpm req ${command} ${id}`);
+  }
+  const declined = (): RunResult => finish(respond(command, { id, changed: false }), json, () => "Nothing changed.");
+
+  switch (command) {
+    case "accept": {
+      const p = pending(file, id);
+      const r = requirementOf(file, id);
+      if (!(await deps.confirm(previewPending(r, p), "Make this a promise?"))) return declined();
+      let stampWording = false;
+      if (r.client && (p.proposal || p.amendment)) {
+        const text = p.amendment?.text ?? r.text;
+        stampWording = await deps.confirm(previewWording(r, text, r.client), "Is this client wording right for that text?");
+      }
+      const changed = accept(file, id, deps.today, { stamp: stampWording });
+      return written(command, paths, changed, json, (d) =>
+        [
+          `Accepted ${d.accepted.join(", ")}.`,
+          d.retired.length ? `Retired ${d.retired.join(", ")}.` : "",
+          r.client && (p.proposal || p.amendment) && !d.stamped ? `The client wording is not stamped: update it, then run req stamp ${r.id}. CI fails until then.` : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+    }
+    case "reject": {
+      const reason = values.reason ?? "";
+      const p = pending(file, id);
+      const changed = reject(file, id, reason); // validates the reason before asking
+      if (!(await deps.confirm(`${previewPending(requirementOf(file, id), p)}\n\nReason: ${reason}`, "Reject this?"))) return declined();
+      return written(command, paths, changed, json, (d) => `Rejected ${d.rejected.join(", ")}. It stays in the file, marked rejected.`);
+    }
+    case "retire": {
+      const changed = retire(file, id, values.reason ?? "", deps.today);
+      const r = requirementOf(file, id);
+      if (!(await deps.confirm(`${r.id}${r.title ? ` · ${r.title}` : ""}\n\n${r.text}\n\nReason: ${values.reason}`, `Withdraw the promise ${r.id}?`))) return declined();
+      return written(command, paths, changed, json, (d) => `Retired ${d.id}. It stays in the file with the reason.`);
+    }
+    case "stamp": {
+      const w = wording(values);
+      const changed = stamp(file, id, w);
+      const r = requirementOf(changed.file, id);
+      if (!(await deps.confirm(previewWording(r, r.text, r.client ?? {}), "Is this client wording right for this text?"))) return declined();
+      return written(command, paths, changed, json, (d) => `Stamped ${d.id}'s client wording against its current text (${d.text_sha}).`);
+    }
+    case "signoff": {
+      const changed = signoff(file, id, values.note ?? "", deps.who(), deps.today);
+      const c = changed.data.signoff;
+      const r = requirementOf(file, id);
+      const criterion = r.criteria?.find((x) => x.id === changed.data.id);
+      const preview = `${changed.data.id}  ${criterion?.text ?? ""}\n\nVerified by hand: ${c.note}\nBy ${c.by}, ${c.date}`;
+      if (!(await deps.confirm(preview, `Sign off ${changed.data.id} as verified by hand?`))) return declined();
+      return written(command, paths, changed, json, (d) => `Signed off ${d.id}.`);
+    }
+  }
+}
+
+function written<T>(command: string, paths: Paths, changed: Changed<T>, json: boolean, text: (d: T) => string): RunResult {
+  const errors = commit(paths, changed.file);
+  if (errors.length) {
+    return finish(respond(command, null, { errors }), json, () => "Nothing written: the change would break the file's rules.");
+  }
+  return finish(respond(command, changed.data), json, () => `${text(changed.data)}\nWrote requirements/requirements.json and docs/requirements.md.`);
+}
+
+function requirementOf(file: RequirementsFile, id: string): Requirement {
+  const r = file.requirements.find((x) => x.id === id.split(".")[0]?.trim().toUpperCase());
+  if (!r) throw new UsageError(`no requirement ${id}`);
+  return r;
+}
+
+function previewPending(r: Requirement, p: Pending): string {
+  const lines = [`${r.id}${r.title ? ` · ${r.title}` : ""}  (${r.kind})`];
+  if (p.proposal) lines.push("", "New requirement:", indent(r.text));
+  if (p.amendment) {
+    if (p.amendment.text) lines.push("", "Text now:", indent(r.text), "", `Text after amendment v${p.amendment.version}:`, indent(p.amendment.text));
+    if (p.amendment.retire_criteria?.length) {
+      lines.push("", "Criteria it retires:");
+      for (const cid of p.amendment.retire_criteria) lines.push(indent(`${cid}  ${r.criteria?.find((c) => c.id === cid)?.text ?? ""}`));
+    }
+  }
+  if (p.criteria.length) {
+    lines.push("", "Acceptance criteria:");
+    for (const c of p.criteria) lines.push(indent(`${c.id}  ${c.text}`));
+  }
+  if (r.sources?.length && p.proposal) lines.push("", `Sources: ${r.sources.join(", ")}`);
+  return lines.join("\n");
+}
+
+function previewWording(r: Requirement, text: string, w: Wording): string {
+  const shown = w.excluded ? `Not shown to the client: ${w.excluded}` : `Shown to the client as "${w.label}" (${w.group})`;
+  return `${r.id} text:\n${indent(text)}\n\n${shown}`;
+}
+
+function indent(text: string): string {
+  return text
+    .split("\n")
+    .map((l) => `    ${l}`)
+    .join("\n");
+}
+
+function wording(values: Values): Wording {
+  const w: Wording = {};
+  if (values.group !== undefined) w.group = values.group;
+  if (values.label !== undefined) w.label = values.label;
+  if (values.excluded !== undefined) w.excluded = values.excluded;
+  return w;
+}
+
+function issueNumber(value: string): number {
+  const n = Number(value.replace(/^#/, ""));
+  if (!Number.isInteger(n) || n < 1) throw new UsageError(`--issue must be an issue number, got "${value}"`);
+  return n;
+}
+
+function none(rest: string[], command: string): void {
+  if (rest.length) throw new UsageError(`${command} takes no positional arguments, got "${rest.join(" ")}"`);
+}
+
+function one(rest: string[], command: string): string {
+  if (rest.length !== 1 || !rest[0]) throw new UsageError(`${command} takes one ID, e.g. req ${command} FR-3`);
+  return rest[0];
+}
+
 function usage(command: string, message: string, json: boolean): RunResult {
   const response = respond(command, null, { errors: [message] });
-  const out = finish(response, json, () => "");
-  return { ...out, code: exitCode(response, true) };
+  return { ...finish(response, json, () => ""), code: exitCode(response, true) };
 }
 
 function finish(response: Response, json: boolean, text: () => string): RunResult {
   const code = exitCode(response);
   if (json) return { stdout: `${JSON.stringify(response, null, 2)}\n`, stderr: "", code };
-  const lines = [
-    ...response.warnings.map((w) => `warning: ${w}`),
-    ...response.errors.map((e) => `error: ${e}`),
-  ];
+  const lines = [...response.warnings.map((w) => `warning: ${w}`), ...response.errors.map((e) => `error: ${e}`)];
   const body = text();
   return { stdout: body ? `${body}\n` : "", stderr: lines.length ? `${lines.join("\n")}\n` : "", code };
 }
@@ -171,7 +398,7 @@ function formatList(rows: ListRow[]): string {
     const criteria = c.total === 0 ? "no criteria" : `${c.total} criteria${c.proposed ? `, ${c.proposed} proposed` : ""}`;
     return `${r.id.padEnd(idWidth)}  ${r.lifecycle.padEnd(8)}  ${criteria.padEnd(24)}  ${r.name}`;
   });
-  lines.push("", `${rows.length} requirement${rows.length === 1 ? "" : "s"}. Delivery status is not computed yet (req status, phase 3).`);
+  lines.push("", `${rows.length} requirement${rows.length === 1 ? "" : "s"}. Delivery status is not computed yet (req status, phase 4).`);
   return lines.join("\n");
 }
 
@@ -182,19 +409,27 @@ function formatShow(result: ShowResult): string {
   else if (r.client?.label) lines.push(`Client wording: "${r.client.label}" (${r.client.group})`);
   if (r.sources?.length) lines.push(`Sources: ${r.sources.join(", ")}`);
   if (result.cited_by.length) lines.push(`Cited by: ${result.cited_by.join(", ")}`);
+  const amendment = r.lifecycle !== "proposed" && r.history.at(-1)?.state === "proposed" ? r.history.at(-1) : undefined;
+  if (amendment) {
+    lines.push("", `Proposed amendment v${amendment.version} (${amendment.date}), not yet accepted:`);
+    if (amendment.text) lines.push(`  New text: ${amendment.text}`);
+    if (amendment.retire_criteria?.length) lines.push(`  Retires: ${amendment.retire_criteria.join(", ")}`);
+  }
   if (r.criteria?.length) {
     lines.push("", "Acceptance criteria:");
     for (const c of r.criteria) {
       const pointer = c.id === result.criterion ? "→ " : "  ";
-      lines.push(`${pointer}${c.id}  [${c.lifecycle}]  ${c.text}`);
+      const extra = c.signoff ? `  (signed off ${c.signoff.date} by ${c.signoff.by}: ${c.signoff.note})` : c.reason ? `  (${c.reason})` : "";
+      lines.push(`${pointer}${c.id}  [${c.lifecycle}]  ${c.text}${extra}`);
     }
   }
   lines.push("", "History:");
   for (const h of r.history) {
     const bits = [h.ref, h.issue !== undefined ? `#${h.issue}${h.legacy ? " (old repo)" : ""}` : undefined].filter(Boolean).join(", ");
-    lines.push(`  v${h.version}  ${h.date}  ${h.change}${bits ? `  (${bits})` : ""}`);
+    const state = h.state ? `  [${h.state}${h.reason ? `: ${h.reason}` : ""}]` : h.accepted && h.accepted !== h.date ? `  accepted ${h.accepted}` : "";
+    lines.push(`  v${h.version}  ${h.date}  ${h.change}${bits ? `  (${bits})` : ""}${state}`);
   }
-  lines.push("", "Issues, tests and delivery status: not computed yet (req status, phase 3).");
+  lines.push("", "Issues, tests and delivery status: not computed yet (req status, phase 4).");
   return lines.join("\n");
 }
 
@@ -209,7 +444,7 @@ function isMain(): boolean {
 }
 
 if (isMain()) {
-  const result = run(process.argv.slice(2));
+  const result = await run(process.argv.slice(2));
   process.stdout.write(result.stdout);
   process.stderr.write(result.stderr);
   process.exitCode = result.code;

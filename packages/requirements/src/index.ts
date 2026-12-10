@@ -9,4 +9,7 @@ export { list, show, type ListFilter, type ListRow, type ShowResult } from "./qu
 export { respond, exitCode, EXIT, UsageError, type Response } from "./response.ts";
 export { findRoot, pathsFor, readJson, readIfExists, writeAtomic, serialize, REQUIREMENTS_PATH, RENDERED_PATH } from "./load.ts";
 export { parseKind, byId, citedBy, displayName, servedBusiness, sortIds, criteriaCounts, textIsLegacy } from "./model.ts";
-export { run as runCli, type RunResult } from "./cli.ts";
+export { accept, amend, pending, pendingAmendment, propose, reject, retire, signoff, stamp, PERSON_ONLY, type AmendInput, type Changed, type Pending, type ProposeInput, type Wording } from "./write.ts";
+export { commit, writeErrors } from "./commit.ts";
+export { awaitingDecision } from "./check.ts";
+export { run as runCli, localDate, processDeps, type Deps, type RunResult } from "./cli.ts";

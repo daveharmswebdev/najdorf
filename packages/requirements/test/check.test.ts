@@ -12,9 +12,9 @@ describe("req check", () => {
     expect(result.summary).toEqual({ requirements: 4, criteria: 3, proposedCriteria: 1 });
   });
 
-  it("warns, without failing, about criteria that are only proposed", () => {
+  it("warns, without failing, about what waits for a decision", () => {
     const result = run(sample());
-    expect(result.warnings).toEqual([expect.stringMatching(/^1 acceptance criteria on 1 requirements are proposed/)]);
+    expect(result.warnings).toEqual(["Waiting for a decision: 1 proposed criterion (FR-1.b). Drafts are not promises until a person accepts them."]);
   });
 
   it("reports schema problems before anything else", () => {

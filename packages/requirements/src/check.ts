@@ -1,6 +1,7 @@
 // `req check`: what CI runs. Schema, cross-references, wording stamps, and the readable view being
 // current. Pure: the caller reads the files and passes their contents in.
 import { criteriaCounts } from "./model.ts";
+import { pendingAmendment } from "./write.ts";
 import { renderMarkdown } from "./render.ts";
 import { textSha } from "./sha.ts";
 import { PREFIX, type RequirementsFile } from "./types.ts";
@@ -38,19 +39,42 @@ export function check(input: CheckInput): CheckResult {
 
   let criteria = 0;
   let proposedCriteria = 0;
-  let awaiting = 0;
   for (const r of file.requirements) {
     const c = criteriaCounts(r);
     criteria += c.total;
     proposedCriteria += c.proposed;
-    if (c.proposed > 0) awaiting++;
   }
-  if (proposedCriteria > 0) {
-    warnings.push(
-      `${proposedCriteria} acceptance criteria on ${awaiting} requirements are proposed, not yet accepted. They are drafts, not promises, until a person accepts them.`,
-    );
-  }
+  const waiting = awaitingDecision(file);
+  if (waiting) warnings.push(waiting);
+  warnings.push(...retiredSourceWarnings(file));
   return { errors, warnings, summary: { requirements: file.requirements.length, criteria, proposedCriteria } };
+}
+
+/** One line naming everything that waits for a person: drafts are not promises until accepted. */
+export function awaitingDecision(file: RequirementsFile): string | null {
+  const proposals = file.requirements.filter((r) => r.lifecycle === "proposed").map((r) => r.id);
+  const amendments = file.requirements.filter((r) => pendingAmendment(r)).map((r) => r.id);
+  const criteria = file.requirements.flatMap((r) => (r.criteria ?? []).filter((c) => c.lifecycle === "proposed").map((c) => c.id));
+  const parts: string[] = [];
+  const list = (ids: string[]): string => (ids.length > 8 ? `${ids.slice(0, 8).join(", ")} and ${ids.length - 8} more` : ids.join(", "));
+  if (proposals.length) parts.push(`${proposals.length} proposed requirement${proposals.length === 1 ? "" : "s"} (${list(proposals)})`);
+  if (amendments.length) parts.push(`${amendments.length} proposed amendment${amendments.length === 1 ? "" : "s"} (${list(amendments)})`);
+  if (criteria.length) parts.push(`${criteria.length} proposed criteri${criteria.length === 1 ? "on" : "a"} (${list(criteria)})`);
+  return parts.length ? `Waiting for a decision: ${parts.join("; ")}. Drafts are not promises until a person accepts them.` : null;
+}
+
+/** An accepted requirement that still cites a retired or rejected one. */
+function retiredSourceWarnings(file: RequirementsFile): string[] {
+  const gone = new Map(file.requirements.filter((r) => r.lifecycle === "retired" || r.lifecycle === "rejected").map((r) => [r.id, r.lifecycle]));
+  const out: string[] = [];
+  for (const r of file.requirements) {
+    if (r.lifecycle !== "accepted") continue;
+    for (const s of r.sources ?? []) {
+      const state = gone.get(s);
+      if (state) out.push(`${r.id} cites ${s}, which is ${state}`);
+    }
+  }
+  return out;
 }
 
 export function crossReferenceErrors(file: RequirementsFile): string[] {
@@ -94,6 +118,20 @@ export function crossReferenceErrors(file: RequirementsFile): string[] {
       if (criterionIds.has(c.id)) errors.push(`${c.id}: the criterion ID is used more than once`);
       criterionIds.add(c.id);
     }
+    if (r.lifecycle === "proposed" && r.history[0]?.state !== "proposed") {
+      errors.push(`${r.id}: a proposed requirement's first history entry must be the proposal (state "proposed")`);
+    }
+    r.history.forEach((h, i) => {
+      if (h.state === "proposed" && i !== r.history.length - 1) {
+        errors.push(`${r.id}: history version ${h.version} is still proposed but is not the latest entry; only one change can wait at a time`);
+      }
+      for (const cid of h.retire_criteria ?? []) {
+        if (!r.criteria?.some((c) => c.id === cid)) errors.push(`${r.id}: history version ${h.version} retires ${cid}, which does not exist`);
+      }
+    });
+    for (const c of r.criteria ?? []) {
+      if (c.signoff && c.lifecycle !== "accepted") errors.push(`${c.id}: signed off, but it is ${c.lifecycle}`);
+    }
     r.history.forEach((h, i) => {
       if (h.version !== i + 1) errors.push(`${r.id}: history entry ${i + 1} has version ${h.version}; versions count up from 1`);
     });
@@ -107,14 +145,17 @@ export function crossReferenceErrors(file: RequirementsFile): string[] {
 }
 
 /** Client wording must have been reviewed against the requirement's current text (NFR-18, #110). */
+// Only accepted requirements: a proposal's wording is reviewed when it is accepted, and the wording
+// of a retired or rejected requirement no longer reaches the client.
 export function stampErrors(file: RequirementsFile): string[] {
   const errors: string[] = [];
   for (const r of file.requirements) {
-    if (!r.client) continue;
-    if (r.client.text_sha !== textSha(r.text)) {
-      // `req stamp` is a write command and comes in phase 4.
+    if (!r.client || r.lifecycle !== "accepted") continue;
+    if (r.client.text_sha === undefined) {
+      errors.push(`${r.id}: its client wording has never been reviewed against its text. Read both, then run req stamp ${r.id}`);
+    } else if (r.client.text_sha !== textSha(r.text)) {
       errors.push(
-        `${r.id}: its text changed since its client wording was last reviewed. Re-read the wording against the new text, then stamp it (req stamp ${r.id})`,
+        `${r.id}: its text changed since its client wording was last reviewed. Re-read the wording against the new text, then run req stamp ${r.id}`,
       );
     }
   }

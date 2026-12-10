@@ -96,10 +96,21 @@ function renderRequirement(
   if (r.sources?.length) out.push(`- **Sources:** ${r.sources.map(link).join(", ")}`);
   if (r.client?.excluded) out.push(`- **Not shown to the client:** ${r.client.excluded}`);
   else if (r.client?.label) out.push(`- **Client wording:** “${r.client.label}” (${r.client.group})`);
+  const pending = r.lifecycle !== "proposed" && r.history.at(-1)?.state === "proposed" ? r.history.at(-1) : undefined;
+  if (pending) {
+    out.push(`- **Proposed amendment** (v${pending.version}, ${pending.date}; not a promise until accepted):`);
+    if (pending.text) out.push(`  - New text: ${pending.text}`);
+    if (pending.retire_criteria?.length) out.push(`  - Retires ${pending.retire_criteria.join(", ")}`);
+  }
   if (r.criteria?.length) {
     out.push("- **Acceptance criteria:**");
     for (const c of r.criteria) {
-      const mark = c.lifecycle === "accepted" ? "" : ` *(${c.lifecycle})*`;
+      const mark =
+        c.lifecycle === "accepted"
+          ? c.signoff
+            ? ` *(signed off by hand ${c.signoff.date} by ${c.signoff.by}: ${c.signoff.note})*`
+            : ""
+          : ` *(${c.lifecycle}${c.reason ? `: ${c.reason}` : ""})*`;
       out.push(`  - **${c.id}** ${c.text}${mark}`);
     }
   }
@@ -107,7 +118,16 @@ function renderRequirement(
     const bits = [h.ref, h.issue !== undefined ? issueRef(h.issue, h.legacy ? legacyRepo : undefined) : undefined]
       .filter(Boolean)
       .join(", ");
-    return `v${h.version} ${h.date} ${h.change}${bits ? ` (${bits})` : ""}`;
+    const decided =
+      h.state === "proposed"
+        ? ", proposed"
+        : h.state === "rejected"
+          ? `, rejected: ${h.reason ?? ""}`
+          : h.accepted && h.accepted !== h.date
+            ? `, accepted ${h.accepted}`
+            : "";
+    const why = h.change === "retired" && h.reason ? `: ${h.reason}` : "";
+    return `v${h.version} ${h.date} ${h.change}${bits ? ` (${bits})` : ""}${why}${decided}`;
   });
   out.push(`- **History:** ${history.join(" · ")}`, "");
   return out;
