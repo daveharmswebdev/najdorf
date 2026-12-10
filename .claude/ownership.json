@@ -1,0 +1,16 @@
+{
+  "$comment": [
+    "Who may edit what: the single source for guard.ts (PreToolUse) and delegation.ts's brief and",
+    "return checks. Globs are repo-relative: `dir/**` covers everything under dir; other patterns match",
+    "segment by segment (`*` within a segment). Anything no agent owns belongs to the coordinator:",
+    "CLAUDE.md, .claude/, docs/, requirements/ (through req only), root config.",
+    "Implementation agents are added when their package first appears (docs/plan.md phase 3).",
+    "edit_scope_mode: `block` denies an out-of-scope edit; `warn` allows it and logs it."
+  ],
+  "edit_scope_mode": "block",
+  "agents": {
+    "reviewer":           { "kind": "read-only", "owns": [] },
+    "researcher":         { "kind": "read-only", "owns": [] },
+    "requirements-agent": { "kind": "read-only", "owns": [] }
+  }
+}

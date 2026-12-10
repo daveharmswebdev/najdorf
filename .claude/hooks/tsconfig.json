@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "rootDir": "../.." },
+  "include": ["*.ts", "test/**/*.ts", "../scripts/*.ts"]
+}

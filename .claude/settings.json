@@ -1,0 +1,113 @@
+{
+  "worktree": {
+    "baseRef": "head"
+  },
+  "enabledMcpjsonServers": [
+    "requirements"
+  ],
+  "permissions": {
+    "allow": [
+      "Bash(pnpm test:*)",
+      "Bash(pnpm typecheck:*)",
+      "Bash(pnpm vitest:*)",
+      "Bash(pnpm install:*)",
+      "Bash(pnpm req list:*)",
+      "Bash(pnpm req show:*)",
+      "Bash(pnpm req check:*)",
+      "Bash(pnpm req render:*)",
+      "Bash(pnpm req propose:*)",
+      "Bash(pnpm req amend:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(node --no-warnings .claude/hooks/delegation.ts:*)",
+      "Bash(node --no-warnings .claude/scripts/new-brief.ts:*)",
+      "mcp__requirements__req_list",
+      "mcp__requirements__req_show",
+      "mcp__requirements__req_check"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir) && cd \"${c%/.git}\" && exec node --no-warnings .claude/hooks/delegation.ts pre-agent",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "SubagentHandback",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir) && cd \"${c%/.git}\" && exec node --no-warnings .claude/hooks/delegation.ts pre-handback",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir) && cd \"${c%/.git}\" && exec node --no-warnings .claude/hooks/guard.ts edit",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir) && cd \"${c%/.git}\" && exec node --no-warnings .claude/hooks/guard.ts bash",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__requirements__req_propose|mcp__requirements__req_amend",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir) && cd \"${c%/.git}\" && exec node --no-warnings .claude/hooks/guard.ts mcp",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir) && cd \"${c%/.git}\" && exec node --no-warnings .claude/hooks/delegation.ts post-agent",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir) && cd \"${c%/.git}\" && exec node --no-warnings .claude/hooks/delegation.ts subagent-stop",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
