@@ -29,20 +29,34 @@ Read it first whenever it exists, and straight after any compaction.
 
 Run `/orient`. Its report is this round's state; don't re-derive it.
 
-## 2. Gaps
+## 2. Gaps: work comes in slices, never one issue per requirement
 
-Unproven criteria with no issue, and issue-hygiene problems from orient: file an issue for each
-real gap (title in plain words, body with the `Implements:` line and the criteria quoted), unless
-the ledger already lists it under **Not filed** with no new evidence. Anything that needs a
-decision about a promise (an `amends-needed`, an untestable criterion, a proposal) goes to
-**Needs Dave**, never into a brief.
+The unit of work is a **slice** from `docs/plan.md` section 11 (D2: thin end-to-end slices,
+each deployed before the next). Use orient's **Unproven, by slice** report:
+
+- **No open issue for the next slice?** File one only when all of these hold: the slice plan is
+  approved (section 11's heading no longer says "proposed"); every slice in its **Needs first**
+  column has shipped; its outside prerequisites (a token, a deploy target, a key) are in place.
+  File **at most one new slice issue per round**: title = the slice name, body = the "When it's
+  done, you can…" sentence, the `Implements:` line with every criterion of the slice, and the
+  criteria quoted from `pnpm req show`. A slice too big for one round may become several issues,
+  each a coherent part, together covering the slice exactly.
+- **An unproven criterion in no slice** (a requirement accepted after the plan was written):
+  don't file it. It goes to **Needs Dave** as "assign FR-x to a slice": changing the plan is his call.
+- **An unproven criterion whose slice has an issue that doesn't list it**: issue hygiene; fix the
+  issue's `Implements:` line and say so in the report.
+- The ledger's **Not filed** list still applies: no re-raising without new evidence.
+
+Anything that needs a decision about a promise (an `amends-needed`, an untestable criterion, a
+proposal) goes to **Needs Dave**, never into a brief.
 
 ## 3. Pick the batch
 
 Up to max-parallel issues: focus issues first, then **Ready now** from orient. Skip an issue when
 its files collide with an in-flight branch or another pick, when any criterion it names is not
-accepted, or when it needs a dependency or shared contract change first (do that inline, commit
-it, pick the issue next round). Nothing ready is a valid answer: say why each candidate was skipped.
+accepted, when its slice's **Needs first** slices haven't shipped, or when it needs a dependency or
+shared contract change first (do that inline, commit it, pick the issue next round). Two issues of
+the same slice may run in parallel only if their files don't overlap. Nothing ready is a valid answer: say why each candidate was skipped.
 
 ## 4. Work the batch in parallel
 

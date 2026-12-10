@@ -35,7 +35,9 @@ CI on main: !`gh run list --branch main --limit 3`
 
 1. For each open issue, read its `Implements:` line (`gh issue view <n> --json body`). Note
    issues with no such line, and lines naming IDs that `pnpm req show` doesn't know.
-2. Match unproven criteria to issues: which unproven criteria have **no** open issue implementing them?
+2. Read the slice table in `docs/plan.md` section 11. Place each unproven criterion in its slice,
+   and match slices to issues through their `Implements:` lines. A slice has shipped when all its
+   criteria are proven.
 3. `git fetch --quiet origin`. For every worktree branch and open PR, list the files it touches
    (`git diff --name-only origin/main...<branch>`).
 4. Read the last three merged PR descriptions. Pull out anything flagged (`amends-needed`,
@@ -60,7 +62,9 @@ CI on main: !`gh run list --branch main --limit 3`
 **Landed recently:** #n title — what it proved, what it flagged, whether that is tracked
 
 **Ready now:** #n — criteria — one line each
-**Unproven with no issue:** requirement IDs and their criteria, grouped (recommend filing)
+**Unproven, by slice** (docs/plan.md section 11): for each slice with unproven criteria, its issue(s) or
+"no issue", whether its Needs-first slices have shipped, and criteria missing from its issue's Implements line.
+Criteria in no slice, listed separately (Dave assigns them).
 **Issue hygiene:** issues without an Implements: line, or naming unknown IDs
 
 **Suggested next:** 1–3 ready items that don't collide, each with a one-line reason

@@ -15,10 +15,10 @@ import type { RequirementsFile } from "../../packages/requirements/src/index.ts"
 const ROOT = resolve(import.meta.dirname, "..", "..");
 
 /**
- * Where proof can live: test files of the app. The harness and the requirements tool test
- * themselves against made-up requirements, so their tags are fixtures, not evidence.
+ * Where proof can live: any test file outside .claude/. The harness tests itself against
+ * made-up requirements, so its tags are fixtures, not evidence.
  */
-export const EVIDENCE_PATHS = ["*.test.ts", "*.test.tsx", "*.spec.ts", ":(exclude).claude/**", ":(exclude)packages/requirements/**", ":(exclude)scripts/**"];
+export const EVIDENCE_PATHS = ["*.test.ts", "*.test.tsx", "*.spec.ts", ":(exclude).claude/**"];
 
 export interface Unproven {
   proven: number;

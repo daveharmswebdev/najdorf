@@ -261,3 +261,30 @@ Things phase 1 showed to be wrong or unclear in this plan. All nine were accepte
 7. **The file holds more than requirements**, so no text is lost: `notes` (scope, constraints, out of scope, open questions, the old status line), `intros` and `sections` (headings and their intro paragraphs), `events` (client labels for dashboard event codes, from the old glossary), `legacy` (where migrated text came from). Proposal: per D9, the constraints note is later split into NFRs, ADRs and working agreements; `events` may move to the dashboard's config in phase 4 (D11 numbering). *Built.*
 8. **The traceability matrix is now generated** from sources, followed all the way up. The hand-kept matrix had drifted: 8 disagreements, e.g. it listed FR-4 under BR-1 (FR-4's source is BR-2), FR-19 under BR-3 (its source is BR-1) and IR-4 under BR-4 (its sources lead to BR-1 and BR-2). *Built.*
 9. **Two accepted requirements describe the two-repo setup** that this repo replaces: NFR-18 (wording lives in `docs/glossary.json`) and IR-10 (the merge ping mirrors the glossary into the dashboard repo). They stay as written until Dave amends them; proposal: amend both when `req amend` exists (phase 2, D11), since that is the first real amendment to pilot end to end.
+
+## 11. Slice plan (proposed 2026-12-10, for Dave to approve)
+
+Phase 3 rebuilds the app in thin end-to-end slices (D2, condition 3). Each slice is something Dave can see or do when it's done, proves a named set of accepted criteria, and is deployed before the next starts. **Every one of the 124 accepted criteria is in exactly one slice** (checked by script against `requirements.json` on 2026-12-10). Each slice becomes one GitHub issue whose body carries `Implements:` with the criteria below; a slice too big for one round is split into several issues, never merged with another.
+
+Infrastructure requirements (IR) have no criteria (D6); they come in with the slice that first needs them, noted in the last column.
+
+| # | Slice | When it's done, you can… | Criteria (all of a requirement unless a letter is given) | Count | Needs first | Brings in |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | **The promise system proves itself** | see the first promises go green: client wording kept current, a plain client note on every PR, no secrets in the code | NFR-18, NFR-16, NFR-12.a | 6 | The NFR-18 and IR-10 amendment (section 10, item 9) | — |
+| 1 | **Play the bot** | start a game as White or Black at a chosen strength and play a legal game against the engine, with takebacks | FR-1, FR-3.b–d, FR-4, NFR-3, NFR-13.a | 11 | A deploy target (see below) | IR-1, IR-2, IR-3 |
+| 2 | **Human-like openings** | watch the bot open like real players at your level, then switch to the engine when the book runs out | FR-2, FR-3.a, FR-18 | 6 | 1; a Lichess token in the environment | IR-7, IR-8 |
+| 3 | **Material count** | see captured pieces and the material balance beside the board | FR-20 | 4 | 1 | — |
+| 4 | **Games survive and are saved** | refresh, restart or redeploy without losing a game; reopen finished games | NFR-14, FR-5.a, FR-5.c | 7 | 1 | IR-7 |
+| 5 | **Key moments, no AI yet** | see the app mark the moments that matter, from code and the engine alone | FR-6, FR-16, FR-17, FR-19, NFR-2 | 13 | 1, 2 | — |
+| 6 | **The tutor speaks, safely** | get a Socratic question at a key moment and silence otherwise; every claim from the engine; costs tracked; games carry on when the AI is down | FR-7, FR-8, FR-10, NFR-4, NFR-5, NFR-8, NFR-9, NFR-12.b, NFR-13.b | 17 | 5; an Anthropic API key (Dave creates it) | IR-4, IR-6, IR-9 |
+| 7 | **Tutor quality gate** | trust that the tutor's moves are legal and it rarely gives the answer away, checked before every prompt change | NFR-6, NFR-7, NFR-10 | 5 | 6 | — |
+| 8 | **Explanations on the board** | hear the plan when the opponent leaves the book, see arrows and highlights, and get replies quickly | FR-9, FR-11, NFR-1 | 7 | 6 | IR-5 |
+| 9 | **Hints and notes** | press Hint at any time; tutor text stays with the move it was about and goes into the saved game | FR-12, FR-24, FR-25, FR-5.b | 11 | 4, 6 | — |
+| 10 | **Ask the tutor** | ask about any position, or paste a game and talk it through, with no way to get help in live games elsewhere | FR-13, FR-14, FR-15, NFR-11 | 6 | 6 | — |
+| 11 | **Calculation training** | count attackers and defenders, rank captures, and see when counting misleads | FR-21, FR-22, FR-23 | 10 | 5, 6 | — |
+| 12 | **Client facts** | give the dashboard the live version, daily numbers and events, with nothing a player typed | FR-26, FR-29, FR-31, NFR-15, NFR-17 | 12 | 1 deployed | IR-10, IR-11 |
+| 13 | **The demo** | watch a recorded demo game on the live app, counted apart from real play | FR-27, FR-28, FR-30 | 9 | 6, 12 | IR-10 |
+
+**Why this order.** Slice 0 runs the whole machine (issue, brief, tagged tests, proof count going up) on promises that need no chess code, so the harness is tested before the app depends on it. Slices 1–4 give a working, deployed game with no AI, so the old app's core can be retired early. Slice 5 builds the facts the tutor will explain before the tutor exists ("code decides what is true; the model only explains"). Slice 6 is the largest (17 criteria) because a tutor that speaks without the safety promises (engine-only claims, validated output, cost, graceful failure) would break FR-10 from its first reply; if it proves too big for one round, it splits into 6a (silence, Socratic question, engine-only claims, validated output) and 6b (cost, degradation, config).
+
+**Needs Dave before slice 1 is "deployed".** D2 says each slice is deployed before the next. That needs a Render service for this repo (the old app's service stays on the old repo until phase 5). Touching Render is outward-facing, so it is Dave's call: a new service per slice preview, one staging service, or deploy only from slice 4 on. Until decided, "deployed" means CI green on `main`.
