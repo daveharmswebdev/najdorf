@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import type { RequirementsFile } from "../../packages/requirements/src/index.ts";
+import { EVIDENCE_PATHS } from "../scripts/unproven.ts";
 import {
   briefsDir,
   bumpRetries,
@@ -139,15 +140,19 @@ function renderContractFiles(b: Brief): string {
 function renderCriteria(b: Brief, requirements: RequirementsFile): string {
   if (!b.criteria.length) return "None: this round serves no acceptance criterion (a chore, research or review).";
   const seen = new Set<string>();
-  const lines: string[] = [];
+  const byRequirement = new Map<string, { text: string; lines: string[] }>();
   for (const id of b.criteria) {
     for (const c of expandCriteria(requirements, id)) {
       if (seen.has(c.id)) continue;
       seen.add(c.id);
-      lines.push(`- **${c.id}** ${c.text}  \n  (of ${c.requirement.id}: ${c.requirement.text.replace(/\s*\*(?:Added|Amended)[^*]*\*\s*/g, " ").trim()})`);
+      const r = c.requirement;
+      const group = byRequirement.get(r.id) ?? { text: r.text.replace(/\s*\*(?:Added|Amended)[^*]*\*\s*/g, " ").trim(), lines: [] };
+      group.lines.push(`- **${c.id}** ${c.text}`);
+      byRequirement.set(r.id, group);
     }
   }
-  return `${lines.join("\n")}\n\nTests prove criteria by name: every test that proves one has \`[<criterion ID>]\` in its name, e.g. \`it("[${[...seen][0]}] …")\`. Report each criterion above in your return's \`requirements\` block.`;
+  const lines = [...byRequirement].map(([id, g]) => `**${id}**: ${g.text}\n\n${g.lines.join("\n")}`);
+  return `${lines.join("\n\n")}\n\nTests prove criteria by name: every test that proves one has \`[<criterion ID>]\` in its name, e.g. \`it("[${[...seen][0]}] …")\`. Report each criterion above in your return's \`requirements\` block.`;
 }
 
 type JsonSchema = { properties: Record<string, { enum?: string[] } & Record<string, unknown>>; $defs: Record<string, { properties: Record<string, { enum?: string[] }> }> };
@@ -372,7 +377,7 @@ function requirementsBlockErrors(
 function testExists(head: string, name: string): boolean {
   const title = name.replace(/^.*?(\[[A-Z]+-\d+\.[a-z]\])/, "$1"); // allow a describe prefix in the reported name
   try {
-    return git(["grep", "-l", "-F", "-e", title, head, "--", "*.test.ts", "*.test.tsx", "*.spec.ts"]).length > 0;
+    return git(["grep", "-l", "-F", "-e", title, head, "--", ...EVIDENCE_PATHS]).length > 0;
   } catch {
     return false;
   }

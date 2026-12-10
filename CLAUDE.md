@@ -14,6 +14,16 @@ A project whose state and promises are visible at all times, so the client never
 - `packages/requirements`: the schema, library and `req` CLI.
 - `scripts/migrate`: the one-time migration from chess-tutor (its source files are copied into `scripts/migrate/source/`).
 
+## How work happens: hub and spoke, criteria first
+
+The main session is the coordinator. Implementation goes to spokes through `/delegate`, in
+worktrees, with briefs that name accepted acceptance criteria and returns whose requirements block
+names the tests that prove them; hooks in `.claude/hooks/` enforce both, guard the requirements
+files, and deny the person-only `req` commands to every agent. Skills: `/orient` (starts from
+"which promises aren't proven yet?"), `/delegate`, `/land`, `/cycle`, `/requirement`. Agents:
+`reviewer`, `researcher`, `requirements-agent`; implementation agents are added with their package.
+Tests that prove a criterion carry its ID in their name: `it("[FR-3.b] …")`.
+
 ## Commands
 
 TypeScript, pnpm workspace, Node 24 (type stripping, so `.ts` imports carry their extension), Vitest.
