@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "requirements": {
+      "command": "node",
+      "args": ["--no-warnings", "packages/requirements/src/mcp.ts"]
+    }
+  }
+}
