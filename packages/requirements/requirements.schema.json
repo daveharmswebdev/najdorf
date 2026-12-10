@@ -113,7 +113,8 @@
       "properties": {
         "id": { "type": "string", "pattern": "^(BR|FR|NFR|IR)-\\d+\\.[a-z]$" },
         "text": { "type": "string", "minLength": 1 },
-        "lifecycle": { "$ref": "#/$defs/lifecycle" }
+        "lifecycle": { "$ref": "#/$defs/lifecycle" },
+        "accepted": { "$ref": "#/$defs/date", "description": "When a person accepted this criterion, turning a draft into a promise." }
       }
     },
     "history": {

@@ -59,6 +59,14 @@ describe("requirements schema", () => {
     expect(schemaErrors(f).join("\n")).toMatch(/lifecycle/);
   });
 
+  it("records when a criterion was accepted, as a date", () => {
+    const f = clone(sample());
+    req(f, "FR-1").criteria![0]!.accepted = "2026-12-10";
+    expect(schemaErrors(f)).toEqual([]);
+    req(f, "FR-1").criteria![0]!.accepted = "yesterday";
+    expect(schemaErrors(f).join("\n")).toMatch(/accepted/);
+  });
+
   it("rejects a stored delivery status: only decisions live in the file", () => {
     const f = clone(sample()) as unknown as { requirements: Array<Record<string, unknown>> };
     f.requirements[1]!.status = "done";

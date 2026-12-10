@@ -112,9 +112,9 @@ The player can start a game against the sparring bot as White or Black, at a str
 - **Sources:** [BR-1](#BR-1)
 - **Client wording:** “Start a game against the bot as White or Black” (Playing games)
 - **Acceptance criteria:**
-  - **FR-1.a** The player can start a game as White or as Black. *(proposed)*
-  - **FR-1.b** The strength picker offers 500 to 2500 in steps of 100, with 1400 selected by default. *(proposed)*
-  - **FR-1.c** The chosen strength is saved with the game and is unchanged when the game is reopened. *(proposed)*
+  - **FR-1.a** The player can start a game as White or as Black.
+  - **FR-1.b** The strength picker offers 500 to 2500 in steps of 100, with 1400 selected by default.
+  - **FR-1.c** The chosen strength is saved with the game and is unchanged when the game is reopened.
 - **History:** v1 2026-11-04 accepted · v2 2026-11-17 amended (A11, daveharmswebdev/chess-tutor#84)
 
 <a id="FR-2"></a>
@@ -126,9 +126,9 @@ During the opening, the bot picks its moves from real human games at the explore
 - **Sources:** [BR-1](#BR-1)
 - **Client wording:** “The bot opens like real human players at your level” (Playing games)
 - **Acceptance criteria:**
-  - **FR-2.a** While the position is in the explorer data, the bot's move is drawn from the explorer bucket that contains the chosen strength plus the bucket below it (for example, 1400 uses 1200 and 1400). *(proposed)*
-  - **FR-2.b** Over many draws from one position, the bot picks each explorer move in proportion to how often it is played, within a stated tolerance. *(proposed)*
-  - **FR-2.c** While the position is in the explorer data, the bot never plays a move that is absent from that data. *(proposed)*
+  - **FR-2.a** While the position is in the explorer data, the bot's move is drawn from the explorer bucket that contains the chosen strength plus the bucket below it (for example, 1400 uses 1200 and 1400).
+  - **FR-2.b** Over 10,000 draws from one position, each explorer move's share of the bot's picks is within 2 percentage points of its share of the games played in the selected buckets. *(proposed)*
+  - **FR-2.c** While the position is in the explorer data, the bot never plays a move that is absent from that data.
 - **History:** v1 2026-11-04 accepted · v2 2026-11-17 amended (A11)
 
 <a id="FR-3"></a>
@@ -140,10 +140,10 @@ Once the position is out of the explorer data (too few games below a threshold),
 - **Sources:** [BR-1](#BR-1)
 - **Client wording:** “After the opening, the bot plays at the strength you chose” (Playing games)
 - **Acceptance criteria:**
-  - **FR-3.a** Once the position has fewer explorer games than the threshold, the bot's move comes from Stockfish. *(proposed)*
-  - **FR-3.b** At 1320 and above, the engine is set to UCI_Elo equal to the chosen strength. *(proposed)*
-  - **FR-3.c** Below 1320, every bot move is legal and comes from the engine's move list, never from Claude. *(proposed)*
-  - **FR-3.d** The strength picker marks ratings below 1320 as approximate. *(proposed)*
+  - **FR-3.a** Once the position has fewer explorer games than the threshold, the bot's move comes from Stockfish.
+  - **FR-3.b** At 1320 and above, the engine is set to UCI_Elo equal to the chosen strength.
+  - **FR-3.c** Below 1320, every bot move is legal and comes from the engine's move list, never from Claude.
+  - **FR-3.d** The strength picker marks ratings below 1320 as approximate.
 - **History:** v1 2026-11-04 accepted · v2 2026-11-17 amended (A11)
 
 <a id="FR-4"></a>
@@ -155,9 +155,9 @@ The board enforces legal moves, shows the move list, and supports takebacks duri
 - **Sources:** [BR-2](#BR-2)
 - **Client wording:** “Legal moves only, a move list, and takebacks” (Playing games)
 - **Acceptance criteria:**
-  - **FR-4.a** An illegal move is refused and the board stays as it was. *(proposed)*
-  - **FR-4.b** The move list shows every move played, in order. *(proposed)*
-  - **FR-4.c** A takeback during a sparring game restores the earlier position on the board and in the move list. *(proposed)*
+  - **FR-4.a** An illegal move is refused and the board stays as it was.
+  - **FR-4.b** The move list shows every move played, in order.
+  - **FR-4.c** A takeback during a sparring game restores the earlier position on the board and in the move list.
 - **History:** v1 2026-11-04 accepted
 
 <a id="FR-5"></a>
@@ -169,9 +169,9 @@ Finished and abandoned games are saved as PGN with the tutor's comments, so the 
 - **Sources:** [BR-1](#BR-1)
 - **Client wording:** “Finished games are saved with the tutor's comments” (Playing games)
 - **Acceptance criteria:**
-  - **FR-5.a** A finished game and an abandoned game are each saved as PGN. *(proposed)*
-  - **FR-5.b** The saved PGN carries the tutor's comments on the moves they were about. *(proposed)*
-  - **FR-5.c** The player can open a saved game later and see its moves and comments. *(proposed)*
+  - **FR-5.a** A finished game and an abandoned game are each saved as PGN.
+  - **FR-5.b** The saved PGN carries the tutor's comments on the moves they were about.
+  - **FR-5.c** The player can open a saved game later and see its moves and comments.
 - **History:** v1 2026-11-04 accepted
 
 <a id="FR-20"></a>
@@ -183,10 +183,10 @@ During a game, the board shows the pieces each side has captured, next to that s
 - **Sources:** [BR-1](#BR-1)
 - **Client wording:** “Captured pieces and the material count beside the board” (Playing games)
 - **Acceptance criteria:**
-  - **FR-20.a** The board shows the pieces each side has captured, next to that side. *(proposed)*
-  - **FR-20.b** The material balance is shown as pawns for the side that is ahead (for example "+2"), counted as pawn 1, knight and bishop 3, rook 5, queen 9. *(proposed)*
-  - **FR-20.c** Captured pieces and the balance update after every move, including a takeback. *(proposed)*
-  - **FR-20.d** The balance is computed from the pieces alone; no engine evaluation is used. *(proposed)*
+  - **FR-20.a** The board shows the pieces each side has captured, next to that side.
+  - **FR-20.b** The material balance is shown as pawns for the side that is ahead (for example "+2"), counted as pawn 1, knight and bishop 3, rook 5, queen 9.
+  - **FR-20.c** Captured pieces and the balance update after every move, including a takeback.
+  - **FR-20.d** The balance is computed from the pieces alone; no engine evaluation is used.
 - **History:** v1 2026-11-15 added (A3)
 
 <a id="fr-coaching-during-the-game"></a>
@@ -201,11 +201,11 @@ The app detects **key moments** with deterministic code, without calling the LLM
 - **Sources:** [BR-1](#BR-1), [BR-4](#BR-4)
 - **Client wording:** “The app spots the moments that matter” (Coaching during the game)
 - **Acceptance criteria:**
-  - **FR-6.a** Detecting key moments makes no call to the model. *(proposed)*
-  - **FR-6.b** A move that leaves the player's repertoire line is reported as a deviation key moment. *(proposed)*
-  - **FR-6.c** A player move that loses at least the threshold (default 150 centipawns, set in config) compared with the engine's best move is a key moment. *(proposed)*
-  - **FR-6.d** When the best move gains at least the threshold and the player's move does not, a missed-opportunity key moment is reported. *(proposed)*
-  - **FR-6.e** An opponent blunder the player can punish is reported as a key moment. *(proposed)*
+  - **FR-6.a** Detecting key moments makes no call to the model.
+  - **FR-6.b** A move that leaves the player's repertoire line is reported as a deviation key moment.
+  - **FR-6.c** A player move that loses at least the threshold (default 150 centipawns, set in config) compared with the engine's best move is a key moment.
+  - **FR-6.d** When the best move gains at least the threshold and the player's move does not, a missed-opportunity key moment is reported.
+  - **FR-6.e** An opponent blunder the player can punish is reported as a key moment.
 - **History:** v1 2026-11-04 accepted
 
 <a id="FR-7"></a>
@@ -217,8 +217,8 @@ The tutor stays silent at every other moment. The tutor model is never called on
 - **Sources:** [BR-2](#BR-2), [BR-4](#BR-4)
 - **Client wording:** “The tutor stays quiet the rest of the time” (Coaching during the game)
 - **Acceptance criteria:**
-  - **FR-7.a** On a move that is not a key moment, the tutor model is not called. *(proposed)*
-  - **FR-7.b** On a move that is not a key moment, no new tutor text appears. *(proposed)*
+  - **FR-7.a** On a move that is not a key moment, the tutor model is not called.
+  - **FR-7.b** On a move that is not a key moment, no new tutor text appears.
 - **History:** v1 2026-11-04 accepted
 
 <a id="FR-8"></a>
@@ -230,8 +230,8 @@ At a key moment the tutor asks a **Socratic** question first (for example, "Thei
 - **Sources:** [BR-2](#BR-2)
 - **Client wording:** “The tutor asks you a question before giving the answer” (Coaching during the game)
 - **Acceptance criteria:**
-  - **FR-8.a** At a key moment, the tutor's first message is a question and does not name the best move. *(proposed)*
-  - **FR-8.b** The full answer appears only after the player asks for it, plays a wrong attempt, or, in the move list, has moved on from that position. *(proposed)*
+  - **FR-8.a** At a key moment, the tutor's first message is a question and does not name the best move.
+  - **FR-8.b** The full answer appears only after the player asks for it, plays a wrong attempt, or, in the move list, has moved on from that position.
 - **History:** v1 2026-11-04 accepted · v2 2026-11-15 amended (A6)
 
 <a id="FR-9"></a>
@@ -243,8 +243,8 @@ When the opponent leaves the book (FR-6a), the tutor names the deviation and exp
 - **Sources:** [BR-1](#BR-1)
 - **Client wording:** “When the opponent leaves the book, the tutor explains the plan” (Coaching during the game)
 - **Acceptance criteria:**
-  - **FR-9.a** When the opponent leaves the book, the tutor names the deviation. *(proposed)*
-  - **FR-9.b** The tutor's explanation of the deviation describes a plan in terms of pawn structure and piece placement, not only a move. *(proposed)*
+  - **FR-9.a** When the opponent leaves the book, the tutor names the deviation.
+  - **FR-9.b** The tutor's explanation of the deviation describes a plan in terms of pawn structure and piece placement, not only a move.
 - **History:** v1 2026-11-04 accepted
 
 <a id="FR-10"></a>
@@ -256,8 +256,8 @@ Every move, evaluation, or line the tutor states must come from a Stockfish tool
 - **Sources:** [BR-3](#BR-3)
 - **Client wording:** “Every move or score the tutor quotes comes from the chess engine” (Coaching during the game)
 - **Acceptance criteria:**
-  - **FR-10.a** Every move, evaluation or line in a tutor reply matches a Stockfish tool result from the same turn or the key-moment data the server built from engine output. *(proposed)*
-  - **FR-10.b** A tutor reply that states an engine evaluation from neither source is never shown. *(proposed)*
+  - **FR-10.a** Every move, evaluation or line in a tutor reply matches a Stockfish tool result from the same turn or the key-moment data the server built from engine output.
+  - **FR-10.b** A tutor reply that states an engine evaluation from neither source is never shown.
 - **History:** v1 2026-11-04 accepted · v2 2026-11-07 amended (A2)
 
 <a id="FR-11"></a>
@@ -269,8 +269,8 @@ The tutor's suggestions can be shown on the board as arrows or highlighted squar
 - **Sources:** [BR-1](#BR-1)
 - **Client wording:** “Arrows and highlights on the board” (Coaching during the game)
 - **Acceptance criteria:**
-  - **FR-11.a** A tutor suggestion can be drawn on the board as arrows or highlighted squares. *(proposed)*
-  - **FR-11.b** Every arrow drawn is a legal move in the position on the board. *(proposed)*
+  - **FR-11.a** A tutor suggestion can be drawn on the board as arrows or highlighted squares.
+  - **FR-11.b** Every arrow drawn is a legal move in the position on the board.
 - **History:** v1 2026-11-04 accepted
 
 <a id="FR-12"></a>
@@ -282,8 +282,8 @@ The player can press "Hint" at any time for one Socratic hint, even when it isn'
 - **Sources:** [BR-2](#BR-2)
 - **Client wording:** “A Hint button you can press at any time” (Coaching during the game)
 - **Acceptance criteria:**
-  - **FR-12.a** The Hint button can be pressed at any point in a game, including when it is not a key moment. *(proposed)*
-  - **FR-12.b** One press gives one Socratic hint that does not name the best move. *(proposed)*
+  - **FR-12.a** The Hint button can be pressed at any point in a game, including when it is not a key moment.
+  - **FR-12.b** One press gives one Socratic hint that does not name the best move.
 - **History:** v1 2026-11-04 accepted
 
 <a id="FR-24"></a>
@@ -295,9 +295,9 @@ The tutor panel only shows text about the position on the board. When the player
 - **Sources:** [BR-1](#BR-1), [BR-2](#BR-2)
 - **Client wording:** “Tutor text always matches the board, and results show as a short pop-up” (Coaching during the game)
 - **Acceptance criteria:**
-  - **FR-24.a** When the player makes a move, the text the tutor panel showed about the previous position leaves the panel. *(proposed)*
-  - **FR-24.b** When the engine grades the player's attempt, the result appears as a short notice near the board. *(proposed)*
-  - **FR-24.c** The notice closes after about 5 seconds or at the player's next move, whichever comes first. *(proposed)*
+  - **FR-24.a** When the player makes a move, the text the tutor panel showed about the previous position leaves the panel.
+  - **FR-24.b** When the engine grades the player's attempt, the result appears as a short notice near the board.
+  - **FR-24.c** The notice closes after about 5 seconds or at the player's next move, whichever comes first.
 - **History:** v1 2026-11-15 added (A6)
 
 <a id="FR-25"></a>
@@ -309,11 +309,11 @@ Tutor text that leaves the panel is kept as a **note on the move it was about**:
 - **Sources:** [BR-1](#BR-1), [BR-2](#BR-2)
 - **Client wording:** “Tutor notes saved with each move” (Coaching during the game)
 - **Acceptance criteria:**
-  - **FR-25.a** Tutor text that leaves the panel is kept as a note on the move it was about: the question, the answer if shown, and the attempt result. *(proposed)*
-  - **FR-25.b** Once the player has moved on, the note includes the engine's best move, from Stockfish and checked legal, even if the player never asked. *(proposed)*
-  - **FR-25.c** Notes appear only on moves where the tutor stopped (key moments and hints). *(proposed)*
-  - **FR-25.d** Notes are saved with the game and written into the saved PGN as comments. *(proposed)*
-  - **FR-25.e** On a wide screen, notes show in a third column of the move list, shortened with a "more" control; on a narrow screen, a move with a note has a quote button that opens the note under that move. *(proposed)*
+  - **FR-25.a** Tutor text that leaves the panel is kept as a note on the move it was about: the question, the answer if shown, and the attempt result.
+  - **FR-25.b** Once the player has moved on, the note includes the engine's best move, from Stockfish and checked legal, even if the player never asked.
+  - **FR-25.c** Notes appear only on moves where the tutor stopped (key moments and hints).
+  - **FR-25.d** Notes are saved with the game and written into the saved PGN as comments.
+  - **FR-25.e** On a wide screen, notes show in a third column of the move list, shortened with a "more" control; on a narrow screen, a move with a note has a quote button that opens the note under that move.
 - **History:** v1 2026-11-15 added (A6)
 
 <a id="fr-ask-anything-chat"></a>
@@ -328,7 +328,7 @@ The player can ask free-form questions about the current position ("Why not Bxh7
 - **Sources:** [BR-1](#BR-1)
 - **Client wording:** “Ask the tutor anything about the position” (Ask the tutor)
 - **Acceptance criteria:**
-  - **FR-13.a** The player can type a free-form question about the current position and get an answer about that position. *(proposed)*
+  - **FR-13.a** The player can type a free-form question about the current position and get an answer about that position.
 - **History:** v1 2026-11-04 accepted
 
 <a id="FR-14"></a>
@@ -340,9 +340,9 @@ The player can paste a FEN or PGN and talk it through with the tutor outside of 
 - **Sources:** [BR-1](#BR-1)
 - **Client wording:** “Paste a game or position and talk it through” (Ask the tutor)
 - **Acceptance criteria:**
-  - **FR-14.a** Outside a game, the player can paste a FEN or a PGN and talk it through with the tutor. *(proposed)*
-  - **FR-14.b** A pasted FEN or PGN that does not parse is refused with a message, and nothing is sent to the model. *(proposed)*
-  - **FR-14.c** Pasted text reaches the model only inside a tool_result or a tagged data block, never as instructions. *(proposed)*
+  - **FR-14.a** Outside a game, the player can paste a FEN or a PGN and talk it through with the tutor.
+  - **FR-14.b** A pasted FEN or PGN that does not parse is refused with a message, and nothing is sent to the model.
+  - **FR-14.c** Pasted text reaches the model only inside a tool_result or a tagged data block, never as instructions.
 - **History:** v1 2026-11-04 accepted
 
 <a id="FR-15"></a>
@@ -354,7 +354,7 @@ FR-10 applies to chat answers too.
 - **Sources:** [BR-3](#BR-3)
 - **Client wording:** “Chat answers use the engine too” (Ask the tutor)
 - **Acceptance criteria:**
-  - **FR-15.a** Every move, evaluation or line in a chat answer matches a Stockfish tool result from the same turn. *(proposed)*
+  - **FR-15.a** Every move, evaluation or line in a chat answer matches a Stockfish tool result from the same turn.
 - **History:** v1 2026-11-04 accepted
 
 <a id="fr-tutor-tools"></a>
@@ -369,9 +369,9 @@ FR-10 applies to chat answers too.
 - **Sources:** [BR-3](#BR-3)
 - **Not shown to the client:** Internal: a tool the tutor uses; its result shows in the coaching features.
 - **Acceptance criteria:**
-  - **FR-16.a** analyze_position(fen) returns an evaluation and the top N lines, where N is multi_pv. *(proposed)*
-  - **FR-16.b** depth and multi_pv are optional; when left out, the defaults from config are used. *(proposed)*
-  - **FR-16.c** An invalid FEN returns an error result instead of failing the turn. *(proposed)*
+  - **FR-16.a** analyze_position(fen) returns an evaluation and the top N lines, where N is multi_pv.
+  - **FR-16.b** depth and multi_pv are optional; when left out, the defaults from config are used.
+  - **FR-16.c** An invalid FEN returns an error result instead of failing the turn.
 - **History:** v1 2026-11-04 accepted
 
 <a id="FR-17"></a>
@@ -383,8 +383,8 @@ FR-10 applies to chat answers too.
 - **Sources:** [BR-3](#BR-3)
 - **Not shown to the client:** Internal: a tool the tutor uses; its result shows in the coaching features.
 - **Acceptance criteria:**
-  - **FR-17.a** evaluate_move(fen, move) returns the centipawn loss compared with the best move (0 when the move is the best move) and the engine's reply. *(proposed)*
-  - **FR-17.b** An illegal move returns an error result instead of failing the turn. *(proposed)*
+  - **FR-17.a** evaluate_move(fen, move) returns the centipawn loss compared with the best move (0 when the move is the best move) and the engine's reply.
+  - **FR-17.b** An illegal move returns an error result instead of failing the turn.
 - **History:** v1 2026-11-04 accepted
 
 <a id="FR-18"></a>
@@ -396,8 +396,8 @@ FR-10 applies to chat answers too.
 - **Sources:** [BR-1](#BR-1), [BR-3](#BR-3)
 - **Not shown to the client:** Internal: a tool the tutor uses; its result shows in the coaching features.
 - **Acceptance criteria:**
-  - **FR-18.a** opening_explorer(fen) returns the moves human players chose, with their frequencies and results, at the configured rating band. *(proposed)*
-  - **FR-18.b** When the explorer cannot be reached, the tool says so instead of returning moves. *(proposed)*
+  - **FR-18.a** opening_explorer(fen) returns the moves human players chose, with their frequencies and results, at the configured rating band.
+  - **FR-18.b** When the explorer cannot be reached, the tool says so instead of returning moves.
 - **History:** v1 2026-11-04 accepted
 
 <a id="FR-19"></a>
@@ -409,8 +409,8 @@ FR-10 applies to chat answers too.
 - **Sources:** [BR-1](#BR-1)
 - **Not shown to the client:** Internal: a tool the tutor uses; its result shows in the coaching features.
 - **Acceptance criteria:**
-  - **FR-19.a** get_repertoire_context(fen) reports whether the position is in the London or KID repertoire and names the line. *(proposed)*
-  - **FR-19.b** For a position in neither repertoire, it reports that the position is out of repertoire. *(proposed)*
+  - **FR-19.a** get_repertoire_context(fen) reports whether the position is in the London or KID repertoire and names the line.
+  - **FR-19.b** For a position in neither repertoire, it reports that the position is out of repertoire.
 - **History:** v1 2026-11-04 accepted
 
 <a id="FR-21"></a>
@@ -422,10 +422,10 @@ FR-10 applies to chat answers too.
 - **Sources:** [BR-2](#BR-2), [BR-3](#BR-3)
 - **Not shown to the client:** Internal: a tool the tutor uses; its result shows in the coaching features.
 - **Acceptance criteria:**
-  - **FR-21.a** exchange_on_square(fen, square) returns the attackers and defenders of the square in capture order, cheapest first, including pieces lined up behind them (x-rays). *(proposed)*
-  - **FR-21.b** It returns the capture sequence if both sides keep recapturing. *(proposed)*
-  - **FR-21.c** Its material result in pawns takes into account that either side may stop capturing early. *(proposed)*
-  - **FR-21.d** The result comes from deterministic code; no engine search is run. *(proposed)*
+  - **FR-21.a** exchange_on_square(fen, square) returns the attackers and defenders of the square in capture order, cheapest first, including pieces lined up behind them (x-rays).
+  - **FR-21.b** It returns the capture sequence if both sides keep recapturing.
+  - **FR-21.c** Its material result in pawns takes into account that either side may stop capturing early.
+  - **FR-21.d** The result comes from deterministic code; no engine search is run.
 - **History:** v1 2026-11-15 added (A4)
 
 <a id="fr-calculation-training"></a>
@@ -440,9 +440,9 @@ At a key moment where a capture is involved (the best move, the player's move or
 - **Sources:** [BR-2](#BR-2)
 - **Client wording:** “Count attackers and defenders, and see if you got it right” (Calculation training)
 - **Acceptance criteria:**
-  - **FR-22.a** At a key moment where a capture is involved, the tutor can ask the player to count, and the UI takes two numbers and a yes or no. *(proposed)*
-  - **FR-22.b** Code grades the answer against exchange_on_square (FR-21), and the tutor explains any difference. *(proposed)*
-  - **FR-22.c** A counting question makes no model call outside key moments. *(proposed)*
+  - **FR-22.a** At a key moment where a capture is involved, the tutor can ask the player to count, and the UI takes two numbers and a yes or no.
+  - **FR-22.b** Code grades the answer against exchange_on_square (FR-21), and the tutor explains any difference.
+  - **FR-22.c** A counting question makes no model call outside key moments.
 - **History:** v1 2026-11-15 added (A4)
 
 <a id="FR-23"></a>
@@ -454,9 +454,9 @@ When the player has two or more captures available at a key moment, the tutor ca
 - **Sources:** [BR-2](#BR-2), [BR-3](#BR-3)
 - **Client wording:** “Rank competing captures, and see when counting misleads” (Calculation training)
 - **Acceptance criteria:**
-  - **FR-23.a** With two or more captures available at a key moment, the tutor can ask the player to rank them before moving. *(proposed)*
-  - **FR-23.b** Code grades the ranking with exchange_on_square (FR-21) for each capture and a Stockfish check (FR-17). *(proposed)*
-  - **FR-23.c** When the count and the engine disagree, the tutor explains why the count alone was misleading. *(proposed)*
+  - **FR-23.a** With two or more captures available at a key moment, the tutor can ask the player to rank them before moving.
+  - **FR-23.b** Code grades the ranking with exchange_on_square (FR-21) for each capture and a Stockfish check (FR-17).
+  - **FR-23.c** When the count and the engine disagree, the tutor explains why the count alone was misleading.
 - **History:** v1 2026-11-15 added (A4)
 
 <a id="fr-transparency-support"></a>
@@ -473,8 +473,8 @@ When the player has two or more captures available at a key moment, the tutor ca
 - **Sources:** [BR-6](#BR-6)
 - **Not shown to the client:** Plumbing: lets the dashboard confirm the live version.
 - **Acceptance criteria:**
-  - **FR-26.a** GET /api/health reports the commit the server is running. *(proposed)*
-  - **FR-26.b** When no commit is known, GET /api/health says so and still answers successfully. *(proposed)*
+  - **FR-26.a** GET /api/health reports the commit the server is running.
+  - **FR-26.b** When no commit is known, GET /api/health says so and still answers successfully.
 - **History:** v1 2026-11-16 added (A7)
 
 <a id="FR-27"></a>
@@ -486,10 +486,10 @@ A guided demo plays a short game on a given app URL in a browser and records it 
 - **Sources:** [BR-6](#BR-6)
 - **Client wording:** “A recorded demo game shows the tutor at work” (Client dashboard)
 - **Acceptance criteria:**
-  - **FR-27.a** Given an app URL, the demo plays a short game in a browser and records it as video. *(proposed)*
-  - **FR-27.b** The demo's mistake is chosen by Stockfish from the actual position and loses about 2 pawns or more; it is never hard-coded and never chosen by Claude. *(proposed)*
-  - **FR-27.c** The video shows the tutor's question, Hint and Show me, with fixed captions. *(proposed)*
-  - **FR-27.d** The demo does not run as part of the test suite. *(proposed)*
+  - **FR-27.a** Given an app URL, the demo plays a short game in a browser and records it as video.
+  - **FR-27.b** The demo's mistake is chosen by Stockfish from the actual position and loses about 2 pawns or more; it is never hard-coded and never chosen by Claude.
+  - **FR-27.c** The video shows the tutor's question, Hint and Show me, with fixed captions.
+  - **FR-27.d** The demo does not run as part of the test suite.
 - **History:** v1 2026-11-16 added (A7)
 
 <a id="FR-28"></a>
@@ -501,9 +501,9 @@ Games started by the demo are marked as demo games on the server. The marker nee
 - **Sources:** [BR-6](#BR-6), [BR-4](#BR-4), [NFR-14](#NFR-14)
 - **Client wording:** “Demo games are counted separately from real play” (Client dashboard)
 - **Acceptance criteria:**
-  - **FR-28.a** A game started with the demo secret is marked as a demo game; without the secret, the marker cannot be set. *(proposed)*
-  - **FR-28.b** Usage reporting shows demo games and their Claude spend apart from real usage. *(proposed)*
-  - **FR-28.c** Starting a demo game never ends a player's game in progress, and starting a player game never ends a demo game. *(proposed)*
+  - **FR-28.a** A game started with the demo secret is marked as a demo game; without the secret, the marker cannot be set.
+  - **FR-28.b** Usage reporting shows demo games and their Claude spend apart from real usage.
+  - **FR-28.c** Starting a demo game never ends a player's game in progress, and starting a player game never ends a demo game.
 - **History:** v1 2026-11-16 added (A7)
 
 <a id="FR-29"></a>
@@ -515,9 +515,9 @@ Games started by the demo are marked as demo games on the server. The marker nee
 - **Sources:** [BR-6](#BR-6), [BR-4](#BR-4)
 - **Client wording:** “Daily numbers: games, tutor replies, speed and AI cost” (Client dashboard)
 - **Acceptance criteria:**
-  - **FR-29.a** GET /ops/daily-stats returns, for a day: games started, tutor replies, tutor latency p50 and p95, errors by category, and Claude spend from the usage ledger. *(proposed)*
-  - **FR-29.b** Demo usage is reported separately from real usage. *(proposed)*
-  - **FR-29.c** A request without the shared secret is refused. *(proposed)*
+  - **FR-29.a** GET /ops/daily-stats returns, for a day: games started, tutor replies, tutor latency p50 and p95, errors by category, and Claude spend from the usage ledger.
+  - **FR-29.b** Demo usage is reported separately from real usage.
+  - **FR-29.c** A request without the shared secret is refused.
 - **History:** v1 2026-11-16 added (A7)
 
 <a id="FR-30"></a>
@@ -529,8 +529,8 @@ The demo has several scenarios (at least London as White and KID as Black, with 
 - **Sources:** [BR-6](#BR-6)
 - **Client wording:** “The demo rotates between London and King's Indian games” (Client dashboard)
 - **Acceptance criteria:**
-  - **FR-30.a** The demo has at least a London-as-White scenario and a KID-as-Black scenario, with different kinds of mistake. *(proposed)*
-  - **FR-30.b** The scenario is chosen by date unless one is named explicitly. *(proposed)*
+  - **FR-30.a** The demo has at least a London-as-White scenario and a KID-as-Black scenario, with different kinds of mistake.
+  - **FR-30.b** The scenario is chosen by date unless one is named explicitly.
 - **History:** v1 2026-11-16 added (A7)
 
 <a id="FR-31"></a>
@@ -542,9 +542,9 @@ The demo has several scenarios (at least London as White and KID as Black, with 
 - **Sources:** [BR-6](#BR-6)
 - **Client wording:** “A day-by-day log of what happened in the app” (Client dashboard)
 - **Acceptance criteria:**
-  - **FR-31.a** GET /ops/events?date= returns that day's events, each with a code from the fixed list, a timestamp, and numeric or ID fields only. *(proposed)*
-  - **FR-31.b** Demo events are marked as demo. *(proposed)*
-  - **FR-31.c** A request without the shared secret is refused. *(proposed)*
+  - **FR-31.a** GET /ops/events?date= returns that day's events, each with a code from the fixed list, a timestamp, and numeric or ID fields only.
+  - **FR-31.b** Demo events are marked as demo.
+  - **FR-31.c** A request without the shared secret is refused.
 - **History:** v1 2026-11-17 added (A9)
 
 <a id="non-functional"></a>
@@ -559,9 +559,9 @@ A visible "tutor is thinking" signal appears within 200 ms of a key moment being
 - **Sources:** [BR-1](#BR-1)
 - **Client wording:** “Tutor replies arrive quickly” (Quality)
 - **Acceptance criteria:**
-  - **NFR-1.a** A visible "tutor is thinking" signal appears within 200 ms of a key moment being detected. *(proposed)*
-  - **NFR-1.b** A tutor progress event arrives within 1 s. *(proposed)*
-  - **NFR-1.c** The validated tutor reply arrives in 6 s or less at p50 and 12 s or less at p95. *(proposed)*
+  - **NFR-1.a** A visible "tutor is thinking" signal appears within 200 ms of a key moment being detected.
+  - **NFR-1.b** A tutor progress event arrives within 1 s.
+  - **NFR-1.c** The validated tutor reply arrives in 6 s or less at p50 and 12 s or less at p95.
 - **History:** v1 2026-11-04 accepted · v2 2026-11-07 amended (A1)
 
 <a id="NFR-2"></a>
@@ -573,7 +573,7 @@ A single `analyze_position` call returns in ≤ 1 s at the default depth on the 
 - **Sources:** [BR-1](#BR-1)
 - **Client wording:** “Engine analysis takes about a second” (Quality)
 - **Acceptance criteria:**
-  - **NFR-2.a** A single analyze_position call returns in 1 s or less at the default depth on the development machine. *(proposed)*
+  - **NFR-2.a** A single analyze_position call returns in 1 s or less at the default depth on the development machine.
 - **History:** v1 2026-11-04 accepted
 
 <a id="NFR-3"></a>
@@ -585,7 +585,7 @@ The bot replies within 2 s, excluding any artificial "thinking" delay.
 - **Sources:** [BR-1](#BR-1)
 - **Client wording:** “The bot replies within 2 seconds” (Quality)
 - **Acceptance criteria:**
-  - **NFR-3.a** The bot replies within 2 s, not counting any artificial thinking delay. *(proposed)*
+  - **NFR-3.a** The bot replies within 2 s, not counting any artificial thinking delay.
 - **History:** v1 2026-11-04 accepted
 
 <a id="NFR-4"></a>
@@ -597,8 +597,8 @@ Total Claude API spend stays under **$25/month** (target), with a **$30/month ha
 - **Sources:** [BR-4](#BR-4)
 - **Client wording:** “AI cost aims for under $25 a month, never over $30” (Quality)
 - **Acceptance criteria:**
-  - **NFR-4.a** Monthly Claude spend, from the usage ledger, stays under $25. *(proposed)*
-  - **NFR-4.b** A $30 monthly hard spend limit is set in the Console. *(proposed)*
+  - **NFR-4.a** Monthly Claude spend, from the usage ledger, stays under $25.
+  - **NFR-4.b** A $30 monthly hard spend limit is set in the Console.
 - **History:** v1 2026-11-04 accepted
 
 <a id="NFR-5"></a>
@@ -610,8 +610,8 @@ Every API response's token usage (input, output, cache creation, cache read) is 
 - **Sources:** [BR-4](#BR-4)
 - **Client wording:** “AI cost is tracked per game and per month” (Quality)
 - **Acceptance criteria:**
-  - **NFR-5.a** Every API response's token usage (input, output, cache creation, cache read) is recorded. *(proposed)*
-  - **NFR-5.b** Recorded usage is summed per game and per month. *(proposed)*
+  - **NFR-5.a** Every API response's token usage (input, output, cache creation, cache read) is recorded.
+  - **NFR-5.b** Recorded usage is summed per game and per month.
 - **History:** v1 2026-11-04 accepted
 
 <a id="NFR-6"></a>
@@ -623,8 +623,8 @@ Every API response's token usage (input, output, cache creation, cache read) is 
 - **Sources:** [BR-3](#BR-3)
 - **Client wording:** “Tutor's moves and scores are checked to be legal and real” (Quality)
 - **Acceptance criteria:**
-  - **NFR-6.a** In the eval suite, every move the tutor mentions is legal in the position it is talking about. *(proposed)*
-  - **NFR-6.b** In the eval suite, every evaluation the tutor quotes matches a tool result from that turn. *(proposed)*
+  - **NFR-6.a** In the eval suite, every move the tutor mentions is legal in the position it is talking about.
+  - **NFR-6.b** In the eval suite, every evaluation the tutor quotes matches a tool result from that turn.
 - **History:** v1 2026-11-04 accepted
 
 <a id="NFR-7"></a>
@@ -636,7 +636,7 @@ In ≥ 90% of graded eval cases, the tutor's first message at a key moment doesn
 - **Sources:** [BR-2](#BR-2)
 - **Client wording:** “Tutor usually lets you find the move before showing it” (Quality)
 - **Acceptance criteria:**
-  - **NFR-7.a** In at least 90% of graded eval cases, the tutor's first message at a key moment does not reveal the best move. *(proposed)*
+  - **NFR-7.a** In at least 90% of graded eval cases, the tutor's first message at a key moment does not reveal the best move.
 - **History:** v1 2026-11-04 accepted
 
 <a id="NFR-8"></a>
@@ -648,9 +648,9 @@ Every tutor reply matches a versioned schema (for example `{ speak, kind, messag
 - **Sources:** [BR-3](#BR-3)
 - **Client wording:** “Malformed tutor replies are never shown” (Quality)
 - **Acceptance criteria:**
-  - **NFR-8.a** Every tutor reply is validated against a versioned schema when it arrives. *(proposed)*
-  - **NFR-8.b** A reply that fails validation is retried once, then replaced by a generic "couldn't analyze this one" message. *(proposed)*
-  - **NFR-8.c** Output that has not passed validation is never shown. *(proposed)*
+  - **NFR-8.a** Every tutor reply is validated against a versioned schema when it arrives.
+  - **NFR-8.b** A reply that fails validation is retried once, then replaced by a generic "couldn't analyze this one" message.
+  - **NFR-8.c** Output that has not passed validation is never shown.
 - **History:** v1 2026-11-04 accepted
 
 <a id="NFR-9"></a>
@@ -662,8 +662,8 @@ If the Claude API is unavailable, rate-limited, or out of budget, sparring games
 - **Sources:** [BR-1](#BR-1), [BR-4](#BR-4)
 - **Client wording:** “Games keep working if the AI service is down” (Quality)
 - **Acceptance criteria:**
-  - **NFR-9.a** When the Claude API is unavailable, rate-limited or out of budget, sparring games keep working without coaching. *(proposed)*
-  - **NFR-9.b** In that case the UI tells the player why coaching is off. *(proposed)*
+  - **NFR-9.a** When the Claude API is unavailable, rate-limited or out of budget, sparring games keep working without coaching.
+  - **NFR-9.b** In that case the UI tells the player why coaching is off.
 - **History:** v1 2026-11-04 accepted
 
 <a id="NFR-10"></a>
@@ -675,8 +675,8 @@ Prompts, tool schemas, and eval sets are stored in the repository and versioned.
 - **Sources:** [BR-3](#BR-3)
 - **Client wording:** “Every tutor change is tested before release” (Quality)
 - **Acceptance criteria:**
-  - **NFR-10.a** Prompts, tool schemas and eval sets are stored in the repository and versioned. *(proposed)*
-  - **NFR-10.b** A change to a prompt, tool schema or eval set cannot be merged until the eval suite has passed on it. *(proposed)*
+  - **NFR-10.a** Prompts, tool schemas and eval sets are stored in the repository and versioned.
+  - **NFR-10.b** A change to a prompt, tool schema or eval set cannot be merged until the eval suite has passed on it.
 - **History:** v1 2026-11-04 accepted
 
 <a id="NFR-11"></a>
@@ -688,7 +688,7 @@ The app does not read positions from other sites, offers no browser extension or
 - **Sources:** [BR-5](#BR-5)
 - **Client wording:** “Fair play: no help in games on other sites” (Quality)
 - **Acceptance criteria:**
-  - **NFR-11.a** The app does not read positions from other sites, offers no browser extension or overlay, and has no way to import a game in progress. *(proposed)*
+  - **NFR-11.a** The app does not read positions from other sites, offers no browser extension or overlay, and has no way to import a game in progress.
 - **History:** v1 2026-11-04 accepted
 
 <a id="NFR-12"></a>
@@ -700,8 +700,8 @@ The API key is never committed. It comes only from a runtime environment variabl
 - **Sources:** [BR-3](#BR-3)
 - **Client wording:** “Keys and secrets are never stored in the code” (Quality)
 - **Acceptance criteria:**
-  - **NFR-12.a** No API key or other secret is present in any tracked file. *(proposed)*
-  - **NFR-12.b** The API key is read only from a runtime environment variable or a credential helper. *(proposed)*
+  - **NFR-12.a** No API key or other secret is present in any tracked file.
+  - **NFR-12.b** The API key is read only from a runtime environment variable or a credential helper.
 - **History:** v1 2026-11-04 accepted
 
 <a id="NFR-13"></a>
@@ -713,8 +713,8 @@ Runs locally with a single command. All configuration (model ID, thresholds, rat
 - **Sources:** [BR-3](#BR-3)
 - **Client wording:** “Easy to run and deploy” (Quality)
 - **Acceptance criteria:**
-  - **NFR-13.a** The app runs locally with a single command. *(proposed)*
-  - **NFR-13.b** The model ID, thresholds and rating band come from versioned config plus environment variables, so deploying needs no code change. *(proposed)*
+  - **NFR-13.a** The app runs locally with a single command.
+  - **NFR-13.b** The model ID, thresholds and rating band come from versioned config plus environment variables, so deploying needs no code change.
 - **History:** v1 2026-11-04 accepted
 
 <a id="NFR-14"></a>
@@ -726,11 +726,11 @@ A game in progress, with the tutor's messages and chat, survives a page refresh,
 - **Sources:** [BR-1](#BR-1)
 - **Client wording:** “A game survives a refresh, restart or update” (Quality)
 - **Acceptance criteria:**
-  - **NFR-14.a** A game in progress, with the tutor's messages and chat, survives a page refresh, a server restart and a redeploy. *(proposed)*
-  - **NFR-14.b** Every move and tutor message is saved before it is acknowledged. *(proposed)*
-  - **NFR-14.c** On startup, the server resumes games still in progress instead of abandoning them. *(proposed)*
-  - **NFR-14.d** The game's address (/games/<id>) reopens it. *(proposed)*
-  - **NFR-14.e** While the server can't be reached, the UI says it is reconnecting and keeps retrying, and offers a new game only when the server says the game doesn't exist. *(proposed)*
+  - **NFR-14.a** A game in progress, with the tutor's messages and chat, survives a page refresh, a server restart and a redeploy.
+  - **NFR-14.b** Every move and tutor message is saved before it is acknowledged.
+  - **NFR-14.c** On startup, the server resumes games still in progress instead of abandoning them.
+  - **NFR-14.d** The game's address (/games/<id>) reopens it.
+  - **NFR-14.e** While the server can't be reached, the UI says it is reconnecting and keeps retrying, and offers a new game only when the server says the game doesn't exist.
 - **History:** v1 2026-11-15 added (A5)
 
 <a id="NFR-15"></a>
@@ -742,8 +742,8 @@ Anything the app exposes for the dashboard (FR-26, FR-29, FR-31) holds versions,
 - **Sources:** [BR-6](#BR-6), [BR-5](#BR-5)
 - **Client wording:** “The dashboard never shows anything a player typed or said” (Client dashboard)
 - **Acceptance criteria:**
-  - **NFR-15.a** What the app exposes for the dashboard holds only versions, counts and events from the fixed list of codes. *(proposed)*
-  - **NFR-15.b** It contains no log lines, free text, PGN or FEN, chat text, or anything a player typed. *(proposed)*
+  - **NFR-15.a** What the app exposes for the dashboard holds only versions, counts and events from the fixed list of codes.
+  - **NFR-15.b** It contains no log lines, free text, PGN or FEN, chat text, or anything a player typed.
 - **History:** v1 2026-11-16 added (A7) · v2 2026-11-17 amended (A9)
 
 <a id="NFR-16"></a>
@@ -755,8 +755,8 @@ Every merged PR carries a one-sentence client note in plain language, checked by
 - **Sources:** [BR-6](#BR-6)
 - **Client wording:** “Every change comes with a plain note, and every outage gets a write-up” (Client dashboard)
 - **Acceptance criteria:**
-  - **NFR-16.a** Every merged PR carries a one-sentence client note in plain language, and CI checks it. *(proposed)*
-  - **NFR-16.b** Every production incident gets an issue labelled incident with four sections: what happened, who was affected, what was done, what prevents a repeat. *(proposed)*
+  - **NFR-16.a** Every merged PR carries a one-sentence client note in plain language, and CI checks it.
+  - **NFR-16.b** Every production incident gets an issue labelled incident with four sections: what happened, who was affected, what was done, what prevents a repeat.
 - **History:** v1 2026-11-16 added (A7)
 
 <a id="NFR-17"></a>
@@ -768,8 +768,8 @@ Logs never contain secrets, chat text or anything a player typed. Game IDs and U
 - **Sources:** [BR-3](#BR-3), [BR-5](#BR-5)
 - **Not shown to the client:** Developer-only: what the private logs may contain. They are never shown to the client; NFR-15 covers the dashboard.
 - **Acceptance criteria:**
-  - **NFR-17.a** Logs never contain secrets, chat text, or anything a player typed. *(proposed)*
-  - **NFR-17.b** Game IDs and UCI moves may appear in logs. *(proposed)*
+  - **NFR-17.a** Logs never contain secrets, chat text, or anything a player typed.
+  - **NFR-17.b** Game IDs and UCI moves may appear in logs.
 - **History:** v1 2026-11-28 added (A8)
 
 <a id="NFR-18"></a>
@@ -781,9 +781,9 @@ Logs never contain secrets, chat text or anything a player typed. Game IDs and U
 - **Sources:** [BR-6](#BR-6)
 - **Not shown to the client:** Internal process: how this list is kept current.
 - **Acceptance criteria:**
-  - **NFR-18.a** Every FR and NFR has client wording (a group and a label) or a reason it is excluded, and every dashboard event code has a label. *(proposed)*
-  - **NFR-18.b** CI fails on a missing, stale or duplicate wording entry. *(proposed)*
-  - **NFR-18.c** Each requirement's wording records the fingerprint of the text it was reviewed against, and CI fails when the text has changed since, until a person re-reads the wording and re-stamps it. *(proposed)*
+  - **NFR-18.a** Every FR and NFR has client wording (a group and a label) or a reason it is excluded, and every dashboard event code has a label.
+  - **NFR-18.b** CI fails on a missing, stale or duplicate wording entry.
+  - **NFR-18.c** Each requirement's wording records the fingerprint of the text it was reviewed against, and CI fails when the text has changed since, until a person re-reads the wording and re-stamps it.
 - **History:** v1 2026-11-19 added (A10) · v2 2026-11-28 amended (A12)
 
 <a id="infrastructure"></a>

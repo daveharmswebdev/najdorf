@@ -25,6 +25,8 @@ export interface Criterion {
   id: string;
   text: string;
   lifecycle: Lifecycle;
+  /** yyyy-mm-dd: when a person accepted it. */
+  accepted?: string;
 }
 
 export interface HistoryEntry {
