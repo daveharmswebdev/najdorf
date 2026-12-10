@@ -76,6 +76,6 @@ describe("requirements schema", () => {
   it("rejects an unknown lifecycle", () => {
     const f = clone(sample()) as unknown as { requirements: Array<Record<string, unknown>> };
     f.requirements[0]!.lifecycle = "done";
-    expect(schemaErrors(f).join("\n")).toMatch(/BR-1 .*lifecycle.*proposed, accepted, amended, retired/);
+    expect(schemaErrors(f).join("\n")).toMatch(/BR-1 .*lifecycle.*proposed, accepted, retired/);
   });
 });

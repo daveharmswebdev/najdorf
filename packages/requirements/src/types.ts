@@ -2,7 +2,8 @@
 // authority; these mirror it for the code.
 
 export type Kind = "business" | "functional" | "non-functional" | "infrastructure";
-export type Lifecycle = "proposed" | "accepted" | "amended" | "retired";
+/** A decision. An amendment does not change it: it is a history entry (docs/plan.md section 4). */
+export type Lifecycle = "proposed" | "accepted" | "retired";
 
 export const KINDS: readonly Kind[] = ["business", "functional", "non-functional", "infrastructure"];
 

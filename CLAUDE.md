@@ -16,7 +16,7 @@ A project whose state and promises are visible at all times, so the client never
 
 ## Commands
 
-TypeScript, pnpm workspace, Node 22 (type stripping, so `.ts` imports carry their extension), Vitest.
+TypeScript, pnpm workspace, Node 24 (type stripping, so `.ts` imports carry their extension), Vitest.
 
 - `pnpm test`, `pnpm typecheck`
 - `pnpm req list [--kind FR] [--lifecycle accepted] [--group "Playing games"]`

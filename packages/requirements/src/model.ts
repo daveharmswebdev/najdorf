@@ -73,6 +73,6 @@ export function criteriaCounts(r: Requirement): { total: number; proposed: numbe
   return {
     total: c.length,
     proposed: c.filter((x) => x.lifecycle === "proposed").length,
-    accepted: c.filter((x) => x.lifecycle === "accepted" || x.lifecycle === "amended").length,
+    accepted: c.filter((x) => x.lifecycle === "accepted").length,
   };
 }

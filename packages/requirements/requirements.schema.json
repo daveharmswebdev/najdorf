@@ -64,7 +64,7 @@
     "kind": { "enum": ["business", "functional", "non-functional", "infrastructure"] },
     "lifecycle": {
       "description": "A decision made by a person, stored here. Not delivery status.",
-      "enum": ["proposed", "accepted", "amended", "retired"]
+      "enum": ["proposed", "accepted", "retired"]
     },
     "note": {
       "type": "object",

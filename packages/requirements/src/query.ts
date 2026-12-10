@@ -18,7 +18,7 @@ export interface ListRow {
   criteria: { total: number; proposed: number; accepted: number };
 }
 
-const LIFECYCLES: readonly Lifecycle[] = ["proposed", "accepted", "amended", "retired"];
+const LIFECYCLES: readonly Lifecycle[] = ["proposed", "accepted", "retired"];
 
 export function list(file: RequirementsFile, filter: ListFilter = {}): ListRow[] {
   const kind = filter.kind === undefined ? undefined : parseKind(filter.kind);

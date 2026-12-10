@@ -59,9 +59,9 @@ Draft shape (the schema lives in `packages/requirements/requirements.schema.json
     "text_sha": "b86e4810"
   },
   "criteria": [
-    { "id": "FR-3.a", "text": "At 1320 and above, the engine is set to UCI_Elo equal to the chosen strength." },
-    { "id": "FR-3.b", "text": "Below 1320, every bot move is legal and comes from the engine's move list, never from Claude." },
-    { "id": "FR-3.c", "text": "The strength picker marks ratings below 1320 as approximate." }
+    { "id": "FR-3.a", "text": "At 1320 and above, the engine is set to UCI_Elo equal to the chosen strength.", "lifecycle": "accepted", "accepted": "2026-12-10" },
+    { "id": "FR-3.b", "text": "Below 1320, every bot move is legal and comes from the engine's move list, never from Claude.", "lifecycle": "accepted", "accepted": "2026-12-10" },
+    { "id": "FR-3.c", "text": "The strength picker marks ratings below 1320 as approximate.", "lifecycle": "proposed" }
   ],
   "history": [
     { "version": 1, "date": "2026-11-04", "change": "accepted" },
@@ -73,7 +73,7 @@ Draft shape (the schema lives in `packages/requirements/requirements.schema.json
 Three rules make it trustworthy:
 
 **a. Two kinds of status, kept apart.**
-- `lifecycle` (proposed → accepted → amended → retired) is a **decision**. A person makes it, and it's stored in the file.
+- `lifecycle` (proposed → accepted → retired) is a **decision**. A person makes it, and it's stored in the file. Each acceptance criterion has its own lifecycle and acceptance date. An amendment does not change the lifecycle: it is a history entry that stays proposed until accepted, and the accepted text binds until then (section 10, item 5).
 - **Delivery status** (not started → in progress → built → verified → live) is a **fact**. The tool computes it from GitHub issues, tagged test results and the deployed commit, and it's never stored by hand. If people or agents could type "done" into the JSON, the file would end up holding claims instead of facts, which breaks the dashboard's one rule.
 
 **b. Sub-requirements are acceptance criteria, one level deep.** `FR-3.a` is something a test can prove. Allowing deeper trees turns the file into project management, and GitHub already does that job. A parent's delivery status rolls up from its criteria: verified only when every criterion has a passing test.
@@ -118,7 +118,7 @@ Three rules make it trustworthy:
 | `req show FR-3` | The whole object, readably: text, client wording, criteria, history, linked issues, tests and their results |
 | `req status [FR-3]` | Delivery status, **computed now**: from open and closed issues (`gh`), `criteria-results.json` from the latest CI run, and the commit that is live |
 | `req trace` | The gap report: requirements with no issue, issues pointing at IDs that don't exist, criteria with no test, failing criteria, stale client wording |
-| `req check` | What CI runs: schema, cross-references (sources point at real BRs; criterion IDs are unique), wording stamps, `docs/requirements.md` up to date. Exits 1 on any failure |
+| `req check` | What CI runs: schema, cross-references (sources point at real requirement IDs, never at themselves; criterion IDs are unique), wording stamps, `docs/requirements.md` up to date. Exits 1 on any failure |
 | `req render` | Regenerates `docs/requirements.md` from the JSON (section 5b). Write commands do this automatically |
 
 **Write commands** (go through validation; who may run which is enforced)
@@ -134,13 +134,13 @@ Three rules make it trustworthy:
 
 **How "you only" is enforced.** `accept`, `retire`, `stamp` and `signoff` aren't exposed through MCP at all, and a PreToolUse hook denies them when an agent runs them in Bash. They ask for an interactive confirmation that shows the exact text being promised. An agent can draft anything, but only a person at a terminal can make a promise.
 
-**Implementation, briefly.** TypeScript on Node 22 like the rest; a small argument parser; `ajv` for the schema; `gh` for issue data (no stored token); the MCP server is a thin adapter of about 100 lines over the same functions.
+**Implementation, briefly.** TypeScript on Node 24 (D10); a small argument parser; `ajv` for the schema; `gh` for issue data (no stored token); the MCP server is a thin adapter of about 100 lines over the same functions.
 
 ### 5b. The readable view: generated `docs/requirements.md`
 
 JSON is for machines. People read **`docs/requirements.md`**, which `pnpm req render` generates from `requirements.json`. It's committed, so it reads well in GitHub and in any Markdown preview, and a PR that changes a requirement shows the prose diff next to the JSON diff. The first line says it's generated and must not be edited.
 
-- **Layout:** grouped by kind (BR, FR, NFR, IR), then by client group, with a table of contents. Each requirement has a heading, its text, its client wording, its criteria as a list, sources as links, and a short amendment history.
+- **Layout:** grouped by kind (BR, FR, NFR, IR), then by section, with a table of contents. Client groups stay in each requirement's client wording. The traceability table is generated from sources. Each requirement has a heading, its text, its client wording, its criteria as a list, sources as links, and a short amendment history.
 - **Only decisions, no delivery status.** Status changes with every CI run; putting it in a committed file would make it go stale between renders. Live status belongs to `req status` and the dashboard.
 - **Kept current by code:** every write command re-renders it, and `req check` (in CI) fails if the committed file doesn't match the JSON.
 
@@ -242,17 +242,19 @@ Pilot: run one real amendment end to end (agent proposes, you accept, spoke impl
 | D7 | **Both**: tests, or a manual sign-off recorded with date and who, shown differently on the dashboard | As recommended |
 | D8 | **Later**; keep `packages/requirements` free of Claude-specific code | As recommended. The chess-specific migration lives in `scripts/migrate`, outside the package, for this reason |
 | D9 | **Three bins**: NFR if the client can observe it, ADR if it is one chosen way among several, working agreement otherwise; `CLAUDE.md` keeps only pointers | As recommended |
+| D10 | **Node 24** (decided 2026-12-10), not Node 22 as first briefed | Node 22 leaves security support in April 2027, months into the rebuild; the rewrite (D2) carries no old code that needs 22. `.nvmrc` and `engines` say 24; CI's setup steps moved to versions that run on Node 24. Render must be set to Node 24 at deploy |
+| — | **2026-12-10: Dave accepted the phase 1 plan changes** (section 10, items 1–9) | Folded into sections 4, 5a and 5b |
 | — | **2026-12-10: Dave accepted 123 of the 124 drafted acceptance criteria**, including six that add behaviour the requirement text did not state (FR-11.b, FR-14.b, FR-14.c, FR-16.c, FR-17.b, FR-18.b). FR-2.b stays proposed: its draft named a tolerance that was never stated, so it was rewritten with a concrete one (2 percentage points over 10,000 draws) for Dave's approval; Dave accepted that wording the same day, so all 124 criteria are accepted | Each accepted criterion records its acceptance date (`accepted`). Recorded by a one-off scripted edit, since `req accept` arrives in phase 4 |
 
-## 10. Proposed changes from phase 1 (for Dave to accept or reject)
+## 10. Changes from phase 1 (accepted by Dave, 2026-12-10)
 
-Things phase 1 showed to be wrong or unclear in this plan. Items marked *built* are already in the code because phase 1 needed an answer; they are easy to reverse.
+Things phase 1 showed to be wrong or unclear in this plan. All nine were accepted on 2026-12-10 and are folded into sections 4, 5a and 5b above. Items still marked as later work happen in the phase named.
 
 1. **Sources are not only BRs** (section 5a says `check` verifies "sources point at real BRs"). FR-28 cites NFR-14, and every IR cites FRs or NFRs. Proposed rule: sources point at real requirement IDs, never at themselves. *Built.*
 2. **Criteria need their own lifecycle** (section 4's example has none). Drafted criteria must be `proposed` while their requirement stays `accepted`. *Built:* each criterion has `lifecycle`.
 3. **`title` is optional.** The old file has titles only for NFRs (and BR titles in the matrix). FRs and IRs have none; inventing them would be new, unaccepted text. `req list` falls back to the client label. *Built.* Proposal: add titles to FRs and IRs later, through `amend`.
 4. **Requirement text keeps its amendment notes for now** ("*Amended by A11, 2026-11-17 (#84).*"). The old fingerprints (`text_sha`) were taken over the text including those notes, so stripping them would mark 18 requirements' client wording stale at once (21 texts carry notes; 3 are BRs or IRs, which have no client wording). The notes are also parsed into `history`, so they appear twice. Proposal: one deliberate clean-up later (strip the notes, re-stamp, Dave only), or leave them until each requirement is next amended. *Built as described.*
-5. **What does lifecycle `amended` mean?** Section 4 lists proposed → accepted → amended → retired, but section 5a says `amend` records a *proposed* amendment and `accept` turns it into a promise. Proposal: lifecycle is `proposed | accepted | retired`; a pending amendment is a history entry with its own `proposed` state, and the requirement stays `accepted` (its accepted text still binds) until Dave accepts the change. *Not built:* the schema still allows `amended`; decide before phase 4's write commands.
+5. **What does lifecycle `amended` mean?** Section 4 lists proposed → accepted → amended → retired, but section 5a says `amend` records a *proposed* amendment and `accept` turns it into a promise. Proposal: lifecycle is `proposed | accepted | retired`; a pending amendment is a history entry with its own `proposed` state, and the requirement stays `accepted` (its accepted text still binds) until Dave accepts the change. *Built 2026-12-10:* `amended` removed from the lifecycle values. The proposed-amendment history entry is built with `req amend` in phase 4.
 6. **The readable view groups by kind, then section** (section 5b says "then by client group"). Client groups cut across kinds ("Client dashboard" holds FRs and NFRs) and excluded requirements have none. Sections keep the old document's structure (Sparring games, Coaching during the game, ...). Client groups stay in each requirement's client wording. *Built.*
 7. **The file holds more than requirements**, so no text is lost: `notes` (scope, constraints, out of scope, open questions, the old status line), `intros` and `sections` (headings and their intro paragraphs), `events` (client labels for dashboard event codes, from the old glossary), `legacy` (where migrated text came from). Proposal: per D9, the constraints note is later split into NFRs, ADRs and working agreements; `events` may move to the dashboard's config in phase 3. *Built.*
 8. **The traceability matrix is now generated** from sources, followed all the way up. The hand-kept matrix had drifted: 8 disagreements, e.g. it listed FR-4 under BR-1 (FR-4's source is BR-2), FR-19 under BR-3 (its source is BR-1) and IR-4 under BR-4 (its sources lead to BR-1 and BR-2). *Built.*
