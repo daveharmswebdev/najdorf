@@ -127,7 +127,7 @@ During the opening, the bot picks its moves from real human games at the explore
 - **Client wording:** “The bot opens like real human players at your level” (Playing games)
 - **Acceptance criteria:**
   - **FR-2.a** While the position is in the explorer data, the bot's move is drawn from the explorer bucket that contains the chosen strength plus the bucket below it (for example, 1400 uses 1200 and 1400).
-  - **FR-2.b** Over 10,000 draws from one position, each explorer move's share of the bot's picks is within 2 percentage points of its share of the games played in the selected buckets. *(proposed)*
+  - **FR-2.b** Over 10,000 draws from one position, each explorer move's share of the bot's picks is within 2 percentage points of its share of the games played in the selected buckets.
   - **FR-2.c** While the position is in the explorer data, the bot never plays a move that is absent from that data.
 - **History:** v1 2026-11-04 accepted · v2 2026-11-17 amended (A11)
 

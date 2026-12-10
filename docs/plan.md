@@ -242,7 +242,7 @@ Pilot: run one real amendment end to end (agent proposes, you accept, spoke impl
 | D7 | **Both**: tests, or a manual sign-off recorded with date and who, shown differently on the dashboard | As recommended |
 | D8 | **Later**; keep `packages/requirements` free of Claude-specific code | As recommended. The chess-specific migration lives in `scripts/migrate`, outside the package, for this reason |
 | D9 | **Three bins**: NFR if the client can observe it, ADR if it is one chosen way among several, working agreement otherwise; `CLAUDE.md` keeps only pointers | As recommended |
-| — | **2026-12-10: Dave accepted 123 of the 124 drafted acceptance criteria**, including six that add behaviour the requirement text did not state (FR-11.b, FR-14.b, FR-14.c, FR-16.c, FR-17.b, FR-18.b). FR-2.b stays proposed: its draft named a tolerance that was never stated, so it was rewritten with a concrete one (2 percentage points over 10,000 draws) for Dave's approval | Each accepted criterion records its acceptance date (`accepted`). Recorded by a one-off scripted edit, since `req accept` arrives in phase 4 |
+| — | **2026-12-10: Dave accepted 123 of the 124 drafted acceptance criteria**, including six that add behaviour the requirement text did not state (FR-11.b, FR-14.b, FR-14.c, FR-16.c, FR-17.b, FR-18.b). FR-2.b stays proposed: its draft named a tolerance that was never stated, so it was rewritten with a concrete one (2 percentage points over 10,000 draws) for Dave's approval; Dave accepted that wording the same day, so all 124 criteria are accepted | Each accepted criterion records its acceptance date (`accepted`). Recorded by a one-off scripted edit, since `req accept` arrives in phase 4 |
 
 ## 10. Proposed changes from phase 1 (for Dave to accept or reject)
 
