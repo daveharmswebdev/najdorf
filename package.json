@@ -1,0 +1,20 @@
+{
+  "name": "najdorf",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "pnpm -r typecheck && tsc -p scripts --noEmit",
+    "req": "node --no-warnings packages/requirements/src/cli.ts",
+    "migrate:chess-tutor": "node --no-warnings scripts/migrate/migrate.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

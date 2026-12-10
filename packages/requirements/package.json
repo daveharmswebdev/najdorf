@@ -1,0 +1,19 @@
+{
+  "name": "@najdorf/requirements",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./requirements.schema.json": "./requirements.schema.json"
+  },
+  "bin": {
+    "req": "./src/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0"
+  }
+}

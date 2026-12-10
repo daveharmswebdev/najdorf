@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+
+# Secrets: only from environment variables, never tracked
+.env
+.env.*
+!.env.example
+
+# Personal Claude Code config
+.claude/settings.local.json
+CLAUDE.local.md
+
+.DS_Store
+scratch.txt

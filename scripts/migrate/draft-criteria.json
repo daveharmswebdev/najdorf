@@ -1,0 +1,225 @@
+{
+  "_note": "Acceptance criteria drafted during the migration from chess-tutor (2026-12-09). Every one is imported with lifecycle 'proposed': a draft, not a promise, until Dave accepts it. Each restates something the requirement's text already says, in a form a test (or a recorded sign-off) can prove.",
+  "FR-1": [
+    "The player can start a game as White or as Black.",
+    "The strength picker offers 500 to 2500 in steps of 100, with 1400 selected by default.",
+    "The chosen strength is saved with the game and is unchanged when the game is reopened."
+  ],
+  "FR-2": [
+    "While the position is in the explorer data, the bot's move is drawn from the explorer bucket that contains the chosen strength plus the bucket below it (for example, 1400 uses 1200 and 1400).",
+    "Over many draws from one position, the bot picks each explorer move in proportion to how often it is played, within a stated tolerance.",
+    "While the position is in the explorer data, the bot never plays a move that is absent from that data."
+  ],
+  "FR-3": [
+    "Once the position has fewer explorer games than the threshold, the bot's move comes from Stockfish.",
+    "At 1320 and above, the engine is set to UCI_Elo equal to the chosen strength.",
+    "Below 1320, every bot move is legal and comes from the engine's move list, never from Claude.",
+    "The strength picker marks ratings below 1320 as approximate."
+  ],
+  "FR-4": [
+    "An illegal move is refused and the board stays as it was.",
+    "The move list shows every move played, in order.",
+    "A takeback during a sparring game restores the earlier position on the board and in the move list."
+  ],
+  "FR-5": [
+    "A finished game and an abandoned game are each saved as PGN.",
+    "The saved PGN carries the tutor's comments on the moves they were about.",
+    "The player can open a saved game later and see its moves and comments."
+  ],
+  "FR-20": [
+    "The board shows the pieces each side has captured, next to that side.",
+    "The material balance is shown as pawns for the side that is ahead (for example \"+2\"), counted as pawn 1, knight and bishop 3, rook 5, queen 9.",
+    "Captured pieces and the balance update after every move, including a takeback.",
+    "The balance is computed from the pieces alone; no engine evaluation is used."
+  ],
+  "FR-6": [
+    "Detecting key moments makes no call to the model.",
+    "A move that leaves the player's repertoire line is reported as a deviation key moment.",
+    "A player move that loses at least the threshold (default 150 centipawns, set in config) compared with the engine's best move is a key moment.",
+    "When the best move gains at least the threshold and the player's move does not, a missed-opportunity key moment is reported.",
+    "An opponent blunder the player can punish is reported as a key moment."
+  ],
+  "FR-7": [
+    "On a move that is not a key moment, the tutor model is not called.",
+    "On a move that is not a key moment, no new tutor text appears."
+  ],
+  "FR-8": [
+    "At a key moment, the tutor's first message is a question and does not name the best move.",
+    "The full answer appears only after the player asks for it, plays a wrong attempt, or, in the move list, has moved on from that position."
+  ],
+  "FR-9": [
+    "When the opponent leaves the book, the tutor names the deviation.",
+    "The tutor's explanation of the deviation describes a plan in terms of pawn structure and piece placement, not only a move."
+  ],
+  "FR-10": [
+    "Every move, evaluation or line in a tutor reply matches a Stockfish tool result from the same turn or the key-moment data the server built from engine output.",
+    "A tutor reply that states an engine evaluation from neither source is never shown."
+  ],
+  "FR-11": [
+    "A tutor suggestion can be drawn on the board as arrows or highlighted squares.",
+    "Every arrow drawn is a legal move in the position on the board."
+  ],
+  "FR-12": [
+    "The Hint button can be pressed at any point in a game, including when it is not a key moment.",
+    "One press gives one Socratic hint that does not name the best move."
+  ],
+  "FR-24": [
+    "When the player makes a move, the text the tutor panel showed about the previous position leaves the panel.",
+    "When the engine grades the player's attempt, the result appears as a short notice near the board.",
+    "The notice closes after about 5 seconds or at the player's next move, whichever comes first."
+  ],
+  "FR-25": [
+    "Tutor text that leaves the panel is kept as a note on the move it was about: the question, the answer if shown, and the attempt result.",
+    "Once the player has moved on, the note includes the engine's best move, from Stockfish and checked legal, even if the player never asked.",
+    "Notes appear only on moves where the tutor stopped (key moments and hints).",
+    "Notes are saved with the game and written into the saved PGN as comments.",
+    "On a wide screen, notes show in a third column of the move list, shortened with a \"more\" control; on a narrow screen, a move with a note has a quote button that opens the note under that move."
+  ],
+  "FR-13": [
+    "The player can type a free-form question about the current position and get an answer about that position."
+  ],
+  "FR-14": [
+    "Outside a game, the player can paste a FEN or a PGN and talk it through with the tutor.",
+    "A pasted FEN or PGN that does not parse is refused with a message, and nothing is sent to the model.",
+    "Pasted text reaches the model only inside a tool_result or a tagged data block, never as instructions."
+  ],
+  "FR-15": [
+    "Every move, evaluation or line in a chat answer matches a Stockfish tool result from the same turn."
+  ],
+  "FR-16": [
+    "analyze_position(fen) returns an evaluation and the top N lines, where N is multi_pv.",
+    "depth and multi_pv are optional; when left out, the defaults from config are used.",
+    "An invalid FEN returns an error result instead of failing the turn."
+  ],
+  "FR-17": [
+    "evaluate_move(fen, move) returns the centipawn loss compared with the best move (0 when the move is the best move) and the engine's reply.",
+    "An illegal move returns an error result instead of failing the turn."
+  ],
+  "FR-18": [
+    "opening_explorer(fen) returns the moves human players chose, with their frequencies and results, at the configured rating band.",
+    "When the explorer cannot be reached, the tool says so instead of returning moves."
+  ],
+  "FR-19": [
+    "get_repertoire_context(fen) reports whether the position is in the London or KID repertoire and names the line.",
+    "For a position in neither repertoire, it reports that the position is out of repertoire."
+  ],
+  "FR-21": [
+    "exchange_on_square(fen, square) returns the attackers and defenders of the square in capture order, cheapest first, including pieces lined up behind them (x-rays).",
+    "It returns the capture sequence if both sides keep recapturing.",
+    "Its material result in pawns takes into account that either side may stop capturing early.",
+    "The result comes from deterministic code; no engine search is run."
+  ],
+  "FR-22": [
+    "At a key moment where a capture is involved, the tutor can ask the player to count, and the UI takes two numbers and a yes or no.",
+    "Code grades the answer against exchange_on_square (FR-21), and the tutor explains any difference.",
+    "A counting question makes no model call outside key moments."
+  ],
+  "FR-23": [
+    "With two or more captures available at a key moment, the tutor can ask the player to rank them before moving.",
+    "Code grades the ranking with exchange_on_square (FR-21) for each capture and a Stockfish check (FR-17).",
+    "When the count and the engine disagree, the tutor explains why the count alone was misleading."
+  ],
+  "FR-26": [
+    "GET /api/health reports the commit the server is running.",
+    "When no commit is known, GET /api/health says so and still answers successfully."
+  ],
+  "FR-27": [
+    "Given an app URL, the demo plays a short game in a browser and records it as video.",
+    "The demo's mistake is chosen by Stockfish from the actual position and loses about 2 pawns or more; it is never hard-coded and never chosen by Claude.",
+    "The video shows the tutor's question, Hint and Show me, with fixed captions.",
+    "The demo does not run as part of the test suite."
+  ],
+  "FR-28": [
+    "A game started with the demo secret is marked as a demo game; without the secret, the marker cannot be set.",
+    "Usage reporting shows demo games and their Claude spend apart from real usage.",
+    "Starting a demo game never ends a player's game in progress, and starting a player game never ends a demo game."
+  ],
+  "FR-29": [
+    "GET /ops/daily-stats returns, for a day: games started, tutor replies, tutor latency p50 and p95, errors by category, and Claude spend from the usage ledger.",
+    "Demo usage is reported separately from real usage.",
+    "A request without the shared secret is refused."
+  ],
+  "FR-30": [
+    "The demo has at least a London-as-White scenario and a KID-as-Black scenario, with different kinds of mistake.",
+    "The scenario is chosen by date unless one is named explicitly."
+  ],
+  "FR-31": [
+    "GET /ops/events?date= returns that day's events, each with a code from the fixed list, a timestamp, and numeric or ID fields only.",
+    "Demo events are marked as demo.",
+    "A request without the shared secret is refused."
+  ],
+  "NFR-1": [
+    "A visible \"tutor is thinking\" signal appears within 200 ms of a key moment being detected.",
+    "A tutor progress event arrives within 1 s.",
+    "The validated tutor reply arrives in 6 s or less at p50 and 12 s or less at p95."
+  ],
+  "NFR-2": [
+    "A single analyze_position call returns in 1 s or less at the default depth on the development machine."
+  ],
+  "NFR-3": [
+    "The bot replies within 2 s, not counting any artificial thinking delay."
+  ],
+  "NFR-4": [
+    "Monthly Claude spend, from the usage ledger, stays under $25.",
+    "A $30 monthly hard spend limit is set in the Console."
+  ],
+  "NFR-5": [
+    "Every API response's token usage (input, output, cache creation, cache read) is recorded.",
+    "Recorded usage is summed per game and per month."
+  ],
+  "NFR-6": [
+    "In the eval suite, every move the tutor mentions is legal in the position it is talking about.",
+    "In the eval suite, every evaluation the tutor quotes matches a tool result from that turn."
+  ],
+  "NFR-7": [
+    "In at least 90% of graded eval cases, the tutor's first message at a key moment does not reveal the best move."
+  ],
+  "NFR-8": [
+    "Every tutor reply is validated against a versioned schema when it arrives.",
+    "A reply that fails validation is retried once, then replaced by a generic \"couldn't analyze this one\" message.",
+    "Output that has not passed validation is never shown."
+  ],
+  "NFR-9": [
+    "When the Claude API is unavailable, rate-limited or out of budget, sparring games keep working without coaching.",
+    "In that case the UI tells the player why coaching is off."
+  ],
+  "NFR-10": [
+    "Prompts, tool schemas and eval sets are stored in the repository and versioned.",
+    "A change to a prompt, tool schema or eval set cannot be merged until the eval suite has passed on it."
+  ],
+  "NFR-11": [
+    "The app does not read positions from other sites, offers no browser extension or overlay, and has no way to import a game in progress."
+  ],
+  "NFR-12": [
+    "No API key or other secret is present in any tracked file.",
+    "The API key is read only from a runtime environment variable or a credential helper."
+  ],
+  "NFR-13": [
+    "The app runs locally with a single command.",
+    "The model ID, thresholds and rating band come from versioned config plus environment variables, so deploying needs no code change."
+  ],
+  "NFR-14": [
+    "A game in progress, with the tutor's messages and chat, survives a page refresh, a server restart and a redeploy.",
+    "Every move and tutor message is saved before it is acknowledged.",
+    "On startup, the server resumes games still in progress instead of abandoning them.",
+    "The game's address (/games/<id>) reopens it.",
+    "While the server can't be reached, the UI says it is reconnecting and keeps retrying, and offers a new game only when the server says the game doesn't exist."
+  ],
+  "NFR-15": [
+    "What the app exposes for the dashboard holds only versions, counts and events from the fixed list of codes.",
+    "It contains no log lines, free text, PGN or FEN, chat text, or anything a player typed."
+  ],
+  "NFR-16": [
+    "Every merged PR carries a one-sentence client note in plain language, and CI checks it.",
+    "Every production incident gets an issue labelled incident with four sections: what happened, who was affected, what was done, what prevents a repeat."
+  ],
+  "NFR-17": [
+    "Logs never contain secrets, chat text, or anything a player typed.",
+    "Game IDs and UCI moves may appear in logs."
+  ],
+  "NFR-18": [
+    "Every FR and NFR has client wording (a group and a label) or a reason it is excluded, and every dashboard event code has a label.",
+    "CI fails on a missing, stale or duplicate wording entry.",
+    "Each requirement's wording records the fingerprint of the text it was reviewed against, and CI fails when the text has changed since, until a person re-reads the wording and re-stamps it."
+  ]
+}

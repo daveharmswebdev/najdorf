@@ -1,0 +1,2341 @@
+{
+  "$schema": "../packages/requirements/requirements.schema.json",
+  "title": "Chess Tutor: Requirements",
+  "legacy": {
+    "repo": "daveharmswebdev/chess-tutor",
+    "migrated": "2026-12-09",
+    "note": "Migrated from chess-tutor's docs/requirements.md and docs/glossary.json. Issue numbers in legacy text and history refer to that repo."
+  },
+  "notes": [
+    {
+      "id": "status-at-migration",
+      "title": "Status at migration",
+      "position": "before",
+      "body": "| | |\n|---|---|\n| Status | Accepted v0.2 (amendments A1 and A2 applied 2026-11-07, A3, A4, A5 and A6 2026-11-15, A7 2026-11-16, A9 and A11 2026-11-17, A10 2026-11-19, A8 and A12 2026-11-28) |\n| Date | 2026-11-04 |\n| Owner | Dave Harms |",
+      "legacy": true
+    },
+    {
+      "id": "how-requirements-flow",
+      "title": "How requirements flow",
+      "position": "before",
+      "body": "Requirements flow in one direction: **business** (why the system exists) → **functional** (what it does) → **non-functional** (the qualities and limits that behavior must meet) → **infrastructure** (what the platform has to provide, given the proposed architecture). Every requirement has an ID. The traceability matrix in §9 links each one back to its source.",
+      "legacy": true
+    },
+    {
+      "id": "purpose-and-scope",
+      "title": "Purpose and scope",
+      "position": "before",
+      "body": "A web app for one intermediate player (about 1000 on Chess.com) who plays the **London System** as White and the **King's Indian Defense** as Black. The player gets lost when opponents leave the expected opening lines. The tutor coaches them during practice games against a sparring bot that plays like real club players. The explanations come from an LLM (Claude), and every concrete chess claim comes from a chess engine (Stockfish) that the LLM calls as a tool.\n\nThe project has three goals: get better at chess, build a portfolio-quality piece of software, and practice the skills on the CCDV-F exam.\n\nSince A7 (2026-11-16) the app also supports a separate client-transparency dashboard (`chess-tutor-dashboard`, Epic #57), built as if for a paying client: the app exposes hard facts about itself, and the dashboard turns them into a daily report without AI-written status.",
+      "legacy": true
+    },
+    {
+      "id": "constraints-and-assumptions",
+      "title": "Constraints and assumptions",
+      "position": "after",
+      "body": "- **Model behavior.** On Opus 5.5 and Sonnet 5.5, forcing a tool call (`tool_choice` set to `any` or `tool`) returns a 400 error. The tutor uses `tool_choice: auto` plus prompt instructions and `strict: true` tool schemas. The structured reply in NFR-8 uses structured outputs.\n- **Model lifecycle.** The pinned model will eventually be deprecated. The operations phase includes watching deprecation notices and migrating: run the eval on the new model first, change the pin through review, then deploy.\n- **Untrusted content.** Lichess data and pasted PGN/FEN are third-party data. They reach the model only inside `tool_result` blocks or clearly tagged data blocks, never as instructions.\n- **Session hygiene.** One game is one tutor session. Anything that must last beyond the game (repertoire, player profile) lives in app state and is added to the prompt on purpose.\n- **Retries.** The Anthropic SDK retries transient failures twice by default. The app adds no retry loop of its own on top of that.\n- **Constraint (confirmed 2026-11-07).** The Lichess explorer API rejects anonymous requests (HTTP 401). The app authenticates with a personal Lichess API token with no permissions, read from the `LICHESS_TOKEN` environment variable. Verified in spike 002.\n- **Assumption.** A Chess.com rating of about 1000 corresponds to roughly the 1200–1400 band on Lichess. The band is configurable (Q-2).",
+      "legacy": true
+    },
+    {
+      "id": "out-of-scope",
+      "title": "Out of scope (v1)",
+      "position": "after",
+      "body": "- Multiple users and player accounts (the architecture shouldn't rule them out). *Amended by A7, 2026-11-16:* the app is deployed on Render, and its only access control is the shared secrets of IR-10.\n- Importing and reviewing Chess.com games after they're played. This is a strong candidate for v2.\n- Opening drills and spaced repetition, including calculation drills built from the player's past games (v2, decided 2026-11-15).\n- Voice, mobile-native apps, and running a Maia (human-like engine) model locally.",
+      "legacy": true
+    },
+    {
+      "id": "open-questions",
+      "title": "Open questions",
+      "position": "after",
+      "body": "| ID | Question |\n|---|---|\n| Q-1 | **Resolved 2026-11-07** ([spike 002](https://github.com/daveharmswebdev/chess-tutor/blob/main/docs/spikes/002-lichess-explorer-auth.md)): a personal token with no permissions works. Rate limits aren't published, so the client sends one request at a time and backs off on a 429. |\n| Q-2 | **Resolved 2026-11-07:** Lichess bands 1200 and 1400, blitz and rapid (`config/tutor.json` `bot.explorerRatings`). Lichess ratings run roughly 300–400 above Chess.com, so this matches the player's ~1000 Chess.com opponents. |\n| Q-3 | ~~Which tutor model, Opus 5.5 or Sonnet 5.5?~~ **Resolved 2026-11-08: Sonnet 5.5 at effort medium** (evals: `docs/evals/2026-11-08-q3-model-choice.md`). |\n| Q-4 | **Resolved 2026-11-07** (#13, PR #18): London against …d5, …Nf6 and …c5; KID Classical, against the London, and against the Fianchetto; 8–9 moves deep. Stored as one PGN game per line in `repertoire/london.pgn` and `repertoire/kid.pgn`. |\n| Q-5 | **Resolved 2026-11-07** (#5, PR #19): Stockfish at UCI_Elo 1400 once the position has fewer than 20 explorer games (`config/tutor.json` `bot.outOfBookElo`, `bot.minGames`). |",
+      "legacy": true
+    }
+  ],
+  "intros": {
+    "infrastructure": "These follow from the functional requirements plus the proposed architecture: a TypeScript monorepo with a React front end, a Node back end, Stockfish, and the Anthropic SDK."
+  },
+  "sections": [
+    {
+      "id": "fr-sparring-games",
+      "kind": "functional",
+      "title": "Sparring games",
+      "legacy": true
+    },
+    {
+      "id": "fr-coaching-during-the-game",
+      "kind": "functional",
+      "title": "Coaching during the game",
+      "legacy": true
+    },
+    {
+      "id": "fr-ask-anything-chat",
+      "kind": "functional",
+      "title": "Ask-anything chat",
+      "legacy": true
+    },
+    {
+      "id": "fr-tutor-tools",
+      "kind": "functional",
+      "title": "Tutor tools (called by the model)",
+      "legacy": true
+    },
+    {
+      "id": "fr-calculation-training",
+      "kind": "functional",
+      "title": "Calculation training",
+      "legacy": true
+    },
+    {
+      "id": "fr-transparency-support",
+      "kind": "functional",
+      "title": "Transparency support",
+      "legacy": true,
+      "intro": "*Added by A7, 2026-11-16.* These serve the client dashboard (BR-6), which lives in its own repo. The response shapes below are contracts between the two repos."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "BR-1",
+      "kind": "business",
+      "text": "The player must be able to handle positions where the opponent has left the London or KID lines they expected, instead of losing their way after move 5.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Handle deviations"
+    },
+    {
+      "id": "BR-2",
+      "kind": "business",
+      "text": "The player must improve their own thinking, not lean on the tool. Coaching builds understanding rather than handing out moves.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Build understanding"
+    },
+    {
+      "id": "BR-3",
+      "kind": "business",
+      "text": "The project must use Claude's tool use against a real chess engine (no custom-trained model) to serve as CCDV-F exam practice and as a portfolio piece.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Claude + engine, exam prep"
+    },
+    {
+      "id": "BR-4",
+      "kind": "business",
+      "text": "Running costs must stay a small fraction of the owner's monthly AI budget.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Cost"
+    },
+    {
+      "id": "BR-5",
+      "kind": "business",
+      "text": "The tool must never be usable for help in live rated games on other sites (Chess.com fair play).",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Fair play"
+    },
+    {
+      "id": "BR-6",
+      "kind": "business",
+      "text": "A client must be able to see, every day, what changed, whether the app is up, the app working, and what it costs, from hard data only (APIs, committed files, scripts), never from AI-written status. Communication is cheap; losing a client to uncertainty is expensive. *Added by A7, 2026-11-16.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-16",
+          "change": "added",
+          "ref": "A7",
+          "legacy": true
+        }
+      ],
+      "title": "Client transparency"
+    },
+    {
+      "id": "FR-1",
+      "kind": "functional",
+      "text": "The player can start a game against the sparring bot as White or Black, at a strength from 500 to 2500 (Lichess-style ratings, steps of 100, default 1400), saved with the game. *Amended by A11, 2026-11-17 (#84).*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        },
+        {
+          "version": 2,
+          "date": "2026-11-17",
+          "change": "amended",
+          "ref": "A11",
+          "legacy": true,
+          "issue": 84
+        }
+      ],
+      "sources": [
+        "BR-1"
+      ],
+      "section": "fr-sparring-games",
+      "client": {
+        "group": "Playing games",
+        "label": "Start a game against the bot as White or Black",
+        "text_sha": "5fa7257c"
+      },
+      "criteria": [
+        {
+          "id": "FR-1.a",
+          "text": "The player can start a game as White or as Black.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-1.b",
+          "text": "The strength picker offers 500 to 2500 in steps of 100, with 1400 selected by default.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-1.c",
+          "text": "The chosen strength is saved with the game and is unchanged when the game is reopened.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-2",
+      "kind": "functional",
+      "text": "During the opening, the bot picks its moves from real human games at the explorer rating bucket that contains the chosen strength (FR-1) plus the bucket below it (Lichess buckets 0, 1000, 1200, …, 2200, 2500; e.g. 1400 uses 1200 and 1400), sampled in proportion to how often each move is played (Lichess opening explorer). That way the bot leaves the book the way real opponents do, not the way an engine would. *Amended by A11, 2026-11-17.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        },
+        {
+          "version": 2,
+          "date": "2026-11-17",
+          "change": "amended",
+          "ref": "A11",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-1"
+      ],
+      "section": "fr-sparring-games",
+      "client": {
+        "group": "Playing games",
+        "label": "The bot opens like real human players at your level",
+        "text_sha": "0610d8c3"
+      },
+      "criteria": [
+        {
+          "id": "FR-2.a",
+          "text": "While the position is in the explorer data, the bot's move is drawn from the explorer bucket that contains the chosen strength plus the bucket below it (for example, 1400 uses 1200 and 1400).",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-2.b",
+          "text": "Over many draws from one position, the bot picks each explorer move in proportion to how often it is played, within a stated tolerance.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-2.c",
+          "text": "While the position is in the explorer data, the bot never plays a move that is absent from that data.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-3",
+      "kind": "functional",
+      "text": "Once the position is out of the explorer data (too few games below a threshold), the bot switches to Stockfish at the chosen strength: its own `UCI_Elo` from 1320 up, and below 1320 a code-controlled weakening of engine moves (moves still come from the engine and the legal-move list, never from Claude; FR-10), shown as approximate. *Amended by A11, 2026-11-17.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        },
+        {
+          "version": 2,
+          "date": "2026-11-17",
+          "change": "amended",
+          "ref": "A11",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-1"
+      ],
+      "section": "fr-sparring-games",
+      "client": {
+        "group": "Playing games",
+        "label": "After the opening, the bot plays at the strength you chose",
+        "text_sha": "b86e4810"
+      },
+      "criteria": [
+        {
+          "id": "FR-3.a",
+          "text": "Once the position has fewer explorer games than the threshold, the bot's move comes from Stockfish.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-3.b",
+          "text": "At 1320 and above, the engine is set to UCI_Elo equal to the chosen strength.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-3.c",
+          "text": "Below 1320, every bot move is legal and comes from the engine's move list, never from Claude.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-3.d",
+          "text": "The strength picker marks ratings below 1320 as approximate.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-4",
+      "kind": "functional",
+      "text": "The board enforces legal moves, shows the move list, and supports takebacks during sparring games.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-2"
+      ],
+      "section": "fr-sparring-games",
+      "client": {
+        "group": "Playing games",
+        "label": "Legal moves only, a move list, and takebacks",
+        "text_sha": "20a19b7b"
+      },
+      "criteria": [
+        {
+          "id": "FR-4.a",
+          "text": "An illegal move is refused and the board stays as it was.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-4.b",
+          "text": "The move list shows every move played, in order.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-4.c",
+          "text": "A takeback during a sparring game restores the earlier position on the board and in the move list.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-5",
+      "kind": "functional",
+      "text": "Finished and abandoned games are saved as PGN with the tutor's comments, so the player can look at them later.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-1"
+      ],
+      "section": "fr-sparring-games",
+      "client": {
+        "group": "Playing games",
+        "label": "Finished games are saved with the tutor's comments",
+        "text_sha": "158455f8"
+      },
+      "criteria": [
+        {
+          "id": "FR-5.a",
+          "text": "A finished game and an abandoned game are each saved as PGN.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-5.b",
+          "text": "The saved PGN carries the tutor's comments on the moves they were about.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-5.c",
+          "text": "The player can open a saved game later and see its moves and comments.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-20",
+      "kind": "functional",
+      "text": "During a game, the board shows the pieces each side has captured, next to that side, and the material balance as a number of pawns for the side that is ahead (for example \"+2\"), counted with standard values (pawn 1, knight and bishop 3, rook 5, queen 9). It updates on every move, including takebacks. This is a plain piece count, not an engine evaluation. *Added by A3, 2026-11-15.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-15",
+          "change": "added",
+          "ref": "A3",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-1"
+      ],
+      "section": "fr-sparring-games",
+      "client": {
+        "group": "Playing games",
+        "label": "Captured pieces and the material count beside the board",
+        "text_sha": "3dfd897a"
+      },
+      "criteria": [
+        {
+          "id": "FR-20.a",
+          "text": "The board shows the pieces each side has captured, next to that side.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-20.b",
+          "text": "The material balance is shown as pawns for the side that is ahead (for example \"+2\"), counted as pawn 1, knight and bishop 3, rook 5, queen 9.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-20.c",
+          "text": "Captured pieces and the balance update after every move, including a takeback.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-20.d",
+          "text": "The balance is computed from the pieces alone; no engine evaluation is used.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-6",
+      "kind": "functional",
+      "text": "The app detects **key moments** with deterministic code, without calling the LLM. Key moments are: (a) the opponent leaves the player's repertoire line; (b) the player's move loses at least a configurable number of centipawns (default 150) compared with the engine's best move; (c) the player misses a winning opportunity (the best move gains at least the threshold and the player's move doesn't); (d) the opponent blunders and the player can punish it.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-1",
+        "BR-4"
+      ],
+      "section": "fr-coaching-during-the-game",
+      "client": {
+        "group": "Coaching during the game",
+        "label": "The app spots the moments that matter",
+        "text_sha": "e5665cbf"
+      },
+      "criteria": [
+        {
+          "id": "FR-6.a",
+          "text": "Detecting key moments makes no call to the model.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-6.b",
+          "text": "A move that leaves the player's repertoire line is reported as a deviation key moment.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-6.c",
+          "text": "A player move that loses at least the threshold (default 150 centipawns, set in config) compared with the engine's best move is a key moment.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-6.d",
+          "text": "When the best move gains at least the threshold and the player's move does not, a missed-opportunity key moment is reported.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-6.e",
+          "text": "An opponent blunder the player can punish is reported as a key moment.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-7",
+      "kind": "functional",
+      "text": "The tutor stays silent at every other moment. The tutor model is never called on a move that isn't a key moment.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-2",
+        "BR-4"
+      ],
+      "section": "fr-coaching-during-the-game",
+      "client": {
+        "group": "Coaching during the game",
+        "label": "The tutor stays quiet the rest of the time",
+        "text_sha": "710b67ac"
+      },
+      "criteria": [
+        {
+          "id": "FR-7.a",
+          "text": "On a move that is not a key moment, the tutor model is not called.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-7.b",
+          "text": "On a move that is not a key moment, no new tutor text appears.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-8",
+      "kind": "functional",
+      "text": "At a key moment the tutor asks a **Socratic** question first (for example, \"Their knight on e4 looks strong. What could challenge it?\"). It gives the full answer only if the player asks or plays a wrong attempt, or, in the move list, once the player has moved on from that position (FR-25). *Amended by A6, 2026-11-15.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        },
+        {
+          "version": 2,
+          "date": "2026-11-15",
+          "change": "amended",
+          "ref": "A6",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-2"
+      ],
+      "section": "fr-coaching-during-the-game",
+      "client": {
+        "group": "Coaching during the game",
+        "label": "The tutor asks you a question before giving the answer",
+        "text_sha": "db98a78a"
+      },
+      "criteria": [
+        {
+          "id": "FR-8.a",
+          "text": "At a key moment, the tutor's first message is a question and does not name the best move.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-8.b",
+          "text": "The full answer appears only after the player asks for it, plays a wrong attempt, or, in the move list, has moved on from that position.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-9",
+      "kind": "functional",
+      "text": "When the opponent leaves the book (FR-6a), the tutor names the deviation and explains the plan that usually works against it in terms of pawn structure and piece placement, not just a move.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-1"
+      ],
+      "section": "fr-coaching-during-the-game",
+      "client": {
+        "group": "Coaching during the game",
+        "label": "When the opponent leaves the book, the tutor explains the plan",
+        "text_sha": "a9cea7de"
+      },
+      "criteria": [
+        {
+          "id": "FR-9.a",
+          "text": "When the opponent leaves the book, the tutor names the deviation.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-9.b",
+          "text": "The tutor's explanation of the deviation describes a plan in terms of pawn structure and piece placement, not only a move.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-10",
+      "kind": "functional",
+      "text": "Every move, evaluation, or line the tutor states must come from a Stockfish tool call made in that same turn, **or from the key-moment data the server built from engine output**. The tutor never states an engine evaluation that came from neither source. *Amended by A2, 2026-11-07.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        },
+        {
+          "version": 2,
+          "date": "2026-11-07",
+          "change": "amended",
+          "ref": "A2",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-3"
+      ],
+      "section": "fr-coaching-during-the-game",
+      "client": {
+        "group": "Coaching during the game",
+        "label": "Every move or score the tutor quotes comes from the chess engine",
+        "text_sha": "280e37be"
+      },
+      "criteria": [
+        {
+          "id": "FR-10.a",
+          "text": "Every move, evaluation or line in a tutor reply matches a Stockfish tool result from the same turn or the key-moment data the server built from engine output.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-10.b",
+          "text": "A tutor reply that states an engine evaluation from neither source is never shown.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-11",
+      "kind": "functional",
+      "text": "The tutor's suggestions can be shown on the board as arrows or highlighted squares.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-1"
+      ],
+      "section": "fr-coaching-during-the-game",
+      "client": {
+        "group": "Coaching during the game",
+        "label": "Arrows and highlights on the board",
+        "text_sha": "8203889d"
+      },
+      "criteria": [
+        {
+          "id": "FR-11.a",
+          "text": "A tutor suggestion can be drawn on the board as arrows or highlighted squares.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-11.b",
+          "text": "Every arrow drawn is a legal move in the position on the board.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-12",
+      "kind": "functional",
+      "text": "The player can press \"Hint\" at any time for one Socratic hint, even when it isn't a key moment.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-2"
+      ],
+      "section": "fr-coaching-during-the-game",
+      "client": {
+        "group": "Coaching during the game",
+        "label": "A Hint button you can press at any time",
+        "text_sha": "cd3bada3"
+      },
+      "criteria": [
+        {
+          "id": "FR-12.a",
+          "text": "The Hint button can be pressed at any point in a game, including when it is not a key moment.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-12.b",
+          "text": "One press gives one Socratic hint that does not name the best move.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-24",
+      "kind": "functional",
+      "text": "The tutor panel only shows text about the position on the board. When the player makes a move, whatever the panel showed leaves it. When the engine grades the player's attempt (FR-8), the result (\"correct\", or \"not quite, best was …\") appears as a short notice near the board that closes after about 5 seconds or at the player's next move, whichever comes first. *Added by A6, 2026-11-15.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-15",
+          "change": "added",
+          "ref": "A6",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-1",
+        "BR-2"
+      ],
+      "section": "fr-coaching-during-the-game",
+      "client": {
+        "group": "Coaching during the game",
+        "label": "Tutor text always matches the board, and results show as a short pop-up",
+        "text_sha": "b8292df4"
+      },
+      "criteria": [
+        {
+          "id": "FR-24.a",
+          "text": "When the player makes a move, the text the tutor panel showed about the previous position leaves the panel.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-24.b",
+          "text": "When the engine grades the player's attempt, the result appears as a short notice near the board.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-24.c",
+          "text": "The notice closes after about 5 seconds or at the player's next move, whichever comes first.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-25",
+      "kind": "functional",
+      "text": "Tutor text that leaves the panel is kept as a **note on the move it was about**: the question, the answer if shown, the attempt result, and, once the player has moved on, the engine's best move (\"best was …\", from Stockfish, checked legal; FR-10), even if the player never asked for it. Notes appear only on moves the tutor stopped on (key moments and hints), not on every move. They are saved with the game (NFR-14) and written into the saved PGN as comments (FR-5). On a wide screen the move list shows them in a third column, shortened with a \"more\" control; on a narrow screen a move with a note gets a quote button that opens the note under that move. *Added by A6, 2026-11-15.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-15",
+          "change": "added",
+          "ref": "A6",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-1",
+        "BR-2"
+      ],
+      "section": "fr-coaching-during-the-game",
+      "client": {
+        "group": "Coaching during the game",
+        "label": "Tutor notes saved with each move",
+        "text_sha": "a59b0dd6"
+      },
+      "criteria": [
+        {
+          "id": "FR-25.a",
+          "text": "Tutor text that leaves the panel is kept as a note on the move it was about: the question, the answer if shown, and the attempt result.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-25.b",
+          "text": "Once the player has moved on, the note includes the engine's best move, from Stockfish and checked legal, even if the player never asked.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-25.c",
+          "text": "Notes appear only on moves where the tutor stopped (key moments and hints).",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-25.d",
+          "text": "Notes are saved with the game and written into the saved PGN as comments.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-25.e",
+          "text": "On a wide screen, notes show in a third column of the move list, shortened with a \"more\" control; on a narrow screen, a move with a note has a quote button that opens the note under that move.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-13",
+      "kind": "functional",
+      "text": "The player can ask free-form questions about the current position (\"Why not Bxh7?\", \"What's the plan here?\").",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-1"
+      ],
+      "section": "fr-ask-anything-chat",
+      "client": {
+        "group": "Ask the tutor",
+        "label": "Ask the tutor anything about the position",
+        "text_sha": "850c5f70"
+      },
+      "criteria": [
+        {
+          "id": "FR-13.a",
+          "text": "The player can type a free-form question about the current position and get an answer about that position.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-14",
+      "kind": "functional",
+      "text": "The player can paste a FEN or PGN and talk it through with the tutor outside of a game.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-1"
+      ],
+      "section": "fr-ask-anything-chat",
+      "client": {
+        "group": "Ask the tutor",
+        "label": "Paste a game or position and talk it through",
+        "text_sha": "b062838e"
+      },
+      "criteria": [
+        {
+          "id": "FR-14.a",
+          "text": "Outside a game, the player can paste a FEN or a PGN and talk it through with the tutor.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-14.b",
+          "text": "A pasted FEN or PGN that does not parse is refused with a message, and nothing is sent to the model.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-14.c",
+          "text": "Pasted text reaches the model only inside a tool_result or a tagged data block, never as instructions.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-15",
+      "kind": "functional",
+      "text": "FR-10 applies to chat answers too.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-3"
+      ],
+      "section": "fr-ask-anything-chat",
+      "client": {
+        "group": "Ask the tutor",
+        "label": "Chat answers use the engine too",
+        "text_sha": "d2e59ed8"
+      },
+      "criteria": [
+        {
+          "id": "FR-15.a",
+          "text": "Every move, evaluation or line in a chat answer matches a Stockfish tool result from the same turn.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-16",
+      "kind": "functional",
+      "text": "`analyze_position(fen, depth?, multi_pv?)` returns the evaluation and the top N lines.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-3"
+      ],
+      "section": "fr-tutor-tools",
+      "client": {
+        "excluded": "Internal: a tool the tutor uses; its result shows in the coaching features.",
+        "text_sha": "ff46ce3a"
+      },
+      "criteria": [
+        {
+          "id": "FR-16.a",
+          "text": "analyze_position(fen) returns an evaluation and the top N lines, where N is multi_pv.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-16.b",
+          "text": "depth and multi_pv are optional; when left out, the defaults from config are used.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-16.c",
+          "text": "An invalid FEN returns an error result instead of failing the turn.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-17",
+      "kind": "functional",
+      "text": "`evaluate_move(fen, move)` returns the centipawn loss compared with the best move, and the engine's reply.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-3"
+      ],
+      "section": "fr-tutor-tools",
+      "client": {
+        "excluded": "Internal: a tool the tutor uses; its result shows in the coaching features.",
+        "text_sha": "d6eeb43c"
+      },
+      "criteria": [
+        {
+          "id": "FR-17.a",
+          "text": "evaluate_move(fen, move) returns the centipawn loss compared with the best move (0 when the move is the best move) and the engine's reply.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-17.b",
+          "text": "An illegal move returns an error result instead of failing the turn.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-18",
+      "kind": "functional",
+      "text": "`opening_explorer(fen)` returns the moves human players chose, their frequencies, and their results at the configured rating band.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-1",
+        "BR-3"
+      ],
+      "section": "fr-tutor-tools",
+      "client": {
+        "excluded": "Internal: a tool the tutor uses; its result shows in the coaching features.",
+        "text_sha": "37a7f2e4"
+      },
+      "criteria": [
+        {
+          "id": "FR-18.a",
+          "text": "opening_explorer(fen) returns the moves human players chose, with their frequencies and results, at the configured rating band.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-18.b",
+          "text": "When the explorer cannot be reached, the tool says so instead of returning moves.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-19",
+      "kind": "functional",
+      "text": "`get_repertoire_context(fen)` reports whether the position is in the player's London or KID repertoire and names the line.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-1"
+      ],
+      "section": "fr-tutor-tools",
+      "client": {
+        "excluded": "Internal: a tool the tutor uses; its result shows in the coaching features.",
+        "text_sha": "43766d2c"
+      },
+      "criteria": [
+        {
+          "id": "FR-19.a",
+          "text": "get_repertoire_context(fen) reports whether the position is in the London or KID repertoire and names the line.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-19.b",
+          "text": "For a position in neither repertoire, it reports that the position is out of repertoire.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-21",
+      "kind": "functional",
+      "text": "`exchange_on_square(fen, square)` returns, from deterministic code (no engine search): the attackers and defenders of the square in capture order, cheapest first, including pieces lined up behind them (x-rays); the capture sequence if both sides keep recapturing; and its material result in pawns, taking into account that either side may stop capturing early. Any attacker or defender count, or exchange outcome, the tutor states must come from this tool in the same turn (FR-10 applies). *Added by A4, 2026-11-15.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-15",
+          "change": "added",
+          "ref": "A4",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-2",
+        "BR-3"
+      ],
+      "section": "fr-tutor-tools",
+      "client": {
+        "excluded": "Internal: a tool the tutor uses; its result shows in the coaching features.",
+        "text_sha": "37f52320"
+      },
+      "criteria": [
+        {
+          "id": "FR-21.a",
+          "text": "exchange_on_square(fen, square) returns the attackers and defenders of the square in capture order, cheapest first, including pieces lined up behind them (x-rays).",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-21.b",
+          "text": "It returns the capture sequence if both sides keep recapturing.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-21.c",
+          "text": "Its material result in pawns takes into account that either side may stop capturing early.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-21.d",
+          "text": "The result comes from deterministic code; no engine search is run.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-22",
+      "kind": "functional",
+      "text": "At a key moment where a capture is involved (the best move, the player's move or the opponent's threat is a capture), the tutor's Socratic question can ask the player to **count**: how many pieces attack and defend the square, and whether taking wins material. The player answers in the UI (two numbers and yes or no). Code grades the answer against FR-21, and the tutor explains any difference. No extra model call is made outside key moments (FR-7). *Added by A4, 2026-11-15.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-15",
+          "change": "added",
+          "ref": "A4",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-2"
+      ],
+      "section": "fr-calculation-training",
+      "client": {
+        "group": "Calculation training",
+        "label": "Count attackers and defenders, and see if you got it right",
+        "text_sha": "6ed02da1"
+      },
+      "criteria": [
+        {
+          "id": "FR-22.a",
+          "text": "At a key moment where a capture is involved, the tutor can ask the player to count, and the UI takes two numbers and a yes or no.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-22.b",
+          "text": "Code grades the answer against exchange_on_square (FR-21), and the tutor explains any difference.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-22.c",
+          "text": "A counting question makes no model call outside key moments.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-23",
+      "kind": "functional",
+      "text": "When the player has two or more captures available at a key moment, the tutor can ask the player to rank them before moving. Code grades the ranking with FR-21's exchange result for each capture and a Stockfish check (FR-17). When the two disagree (a pin, an in-between check, a hanging piece elsewhere), the tutor explains why the count alone was misleading. *Added by A4, 2026-11-15.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-15",
+          "change": "added",
+          "ref": "A4",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-2",
+        "BR-3"
+      ],
+      "section": "fr-calculation-training",
+      "client": {
+        "group": "Calculation training",
+        "label": "Rank competing captures, and see when counting misleads",
+        "text_sha": "6e7f4aa2"
+      },
+      "criteria": [
+        {
+          "id": "FR-23.a",
+          "text": "With two or more captures available at a key moment, the tutor can ask the player to rank them before moving.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-23.b",
+          "text": "Code grades the ranking with exchange_on_square (FR-21) for each capture and a Stockfish check (FR-17).",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-23.c",
+          "text": "When the count and the engine disagree, the tutor explains why the count alone was misleading.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-26",
+      "kind": "functional",
+      "text": "`GET /api/health` reports the commit the server is running, so an outside consumer can confirm which deploy is live. When no commit is known (local runs), it says so instead of failing. (#58)",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-16",
+          "change": "added",
+          "ref": "A7",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-6"
+      ],
+      "section": "fr-transparency-support",
+      "client": {
+        "excluded": "Plumbing: lets the dashboard confirm the live version.",
+        "text_sha": "4d02657c"
+      },
+      "criteria": [
+        {
+          "id": "FR-26.a",
+          "text": "GET /api/health reports the commit the server is running.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-26.b",
+          "text": "When no commit is known, GET /api/health says so and still answers successfully.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-27",
+      "kind": "functional",
+      "text": "A guided demo plays a short game on a given app URL in a browser and records it as video: opening moves that stay legal whatever the bot replies, then a mistake **chosen by Stockfish from the actual position** (loses about 2 pawns or more; FR-10 applies: never hard-coded, never chosen by Claude), then the tutor's question, Hint and Show me. Captions are fixed text. It is not part of the test suite. (#59)",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-16",
+          "change": "added",
+          "ref": "A7",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-6"
+      ],
+      "section": "fr-transparency-support",
+      "client": {
+        "group": "Client dashboard",
+        "label": "A recorded demo game shows the tutor at work",
+        "text_sha": "216841a2"
+      },
+      "criteria": [
+        {
+          "id": "FR-27.a",
+          "text": "Given an app URL, the demo plays a short game in a browser and records it as video.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-27.b",
+          "text": "The demo's mistake is chosen by Stockfish from the actual position and loses about 2 pawns or more; it is never hard-coded and never chosen by Claude.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-27.c",
+          "text": "The video shows the tutor's question, Hint and Show me, with fixed captions.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-27.d",
+          "text": "The demo does not run as part of the test suite.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-28",
+      "kind": "functional",
+      "text": "Games started by the demo are marked as demo games on the server. The marker needs a secret (IR-10), so a player cannot set it by accident. Usage reporting shows demo games and their Claude spend apart from real usage. (#64) Starting a demo game never ends a player's game in progress, and starting a player game never ends a demo game; each only ends games of its own kind. (#71)",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-16",
+          "change": "added",
+          "ref": "A7",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-6",
+        "BR-4",
+        "NFR-14"
+      ],
+      "section": "fr-transparency-support",
+      "client": {
+        "group": "Client dashboard",
+        "label": "Demo games are counted separately from real play",
+        "text_sha": "2ba65196"
+      },
+      "criteria": [
+        {
+          "id": "FR-28.a",
+          "text": "A game started with the demo secret is marked as a demo game; without the secret, the marker cannot be set.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-28.b",
+          "text": "Usage reporting shows demo games and their Claude spend apart from real usage.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-28.c",
+          "text": "Starting a demo game never ends a player's game in progress, and starting a player game never ends a demo game.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-29",
+      "kind": "functional",
+      "text": "`GET /ops/daily-stats` returns counts for a day: games started, tutor replies, tutor latency p50 and p95, errors by category, and Claude spend from the usage ledger (NFR-5), with demo usage reported separately (FR-28). It requires a shared secret (IR-10). (#60)",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-16",
+          "change": "added",
+          "ref": "A7",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-6",
+        "BR-4"
+      ],
+      "section": "fr-transparency-support",
+      "client": {
+        "group": "Client dashboard",
+        "label": "Daily numbers: games, tutor replies, speed and AI cost",
+        "text_sha": "de0bcce7"
+      },
+      "criteria": [
+        {
+          "id": "FR-29.a",
+          "text": "GET /ops/daily-stats returns, for a day: games started, tutor replies, tutor latency p50 and p95, errors by category, and Claude spend from the usage ledger.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-29.b",
+          "text": "Demo usage is reported separately from real usage.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-29.c",
+          "text": "A request without the shared secret is refused.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-30",
+      "kind": "functional",
+      "text": "The demo has several scenarios (at least London as White and KID as Black, with different kinds of mistake) chosen by date or explicitly. (#62)",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-16",
+          "change": "added",
+          "ref": "A7",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-6"
+      ],
+      "section": "fr-transparency-support",
+      "client": {
+        "group": "Client dashboard",
+        "label": "The demo rotates between London and King's Indian games",
+        "text_sha": "36eb7c02"
+      },
+      "criteria": [
+        {
+          "id": "FR-30.a",
+          "text": "The demo has at least a London-as-White scenario and a KID-as-Black scenario, with different kinds of mistake.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-30.b",
+          "text": "The scenario is chosen by date unless one is named explicitly.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "FR-31",
+      "kind": "functional",
+      "text": "`GET /ops/events?date=` returns that day's events from a fixed list of codes, each with a timestamp and numeric or ID fields only, demo events marked (FR-28). It requires the shared secret (IR-10). (#82) *Added by A9, 2026-11-17.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-17",
+          "change": "added",
+          "ref": "A9",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "BR-6"
+      ],
+      "section": "fr-transparency-support",
+      "client": {
+        "group": "Client dashboard",
+        "label": "A day-by-day log of what happened in the app",
+        "text_sha": "52da5676"
+      },
+      "criteria": [
+        {
+          "id": "FR-31.a",
+          "text": "GET /ops/events?date= returns that day's events, each with a code from the fixed list, a timestamp, and numeric or ID fields only.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-31.b",
+          "text": "Demo events are marked as demo.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "FR-31.c",
+          "text": "A request without the shared secret is refused.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-1",
+      "kind": "non-functional",
+      "text": "A visible \"tutor is thinking\" signal appears within 200 ms of a key moment being detected. A tutor progress event (for example \"Checking Nf3…\") arrives within 1 s. The validated tutor reply arrives in ≤ 6 s at p50 and ≤ 12 s at p95. *These targets are provisional and get adjusted after the first measurements. Amended by A1, 2026-11-07.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        },
+        {
+          "version": 2,
+          "date": "2026-11-07",
+          "change": "amended",
+          "ref": "A1",
+          "legacy": true
+        }
+      ],
+      "title": "Responsiveness",
+      "sources": [
+        "BR-1"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "Tutor replies arrive quickly",
+        "text_sha": "2ed9e646"
+      },
+      "criteria": [
+        {
+          "id": "NFR-1.a",
+          "text": "A visible \"tutor is thinking\" signal appears within 200 ms of a key moment being detected.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-1.b",
+          "text": "A tutor progress event arrives within 1 s.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-1.c",
+          "text": "The validated tutor reply arrives in 6 s or less at p50 and 12 s or less at p95.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-2",
+      "kind": "non-functional",
+      "text": "A single `analyze_position` call returns in ≤ 1 s at the default depth on the development machine (an M-series Mac).",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Engine latency",
+      "sources": [
+        "BR-1"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "Engine analysis takes about a second",
+        "text_sha": "8b9de537"
+      },
+      "criteria": [
+        {
+          "id": "NFR-2.a",
+          "text": "A single analyze_position call returns in 1 s or less at the default depth on the development machine.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-3",
+      "kind": "non-functional",
+      "text": "The bot replies within 2 s, excluding any artificial \"thinking\" delay.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Bot latency",
+      "sources": [
+        "BR-1"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "The bot replies within 2 seconds",
+        "text_sha": "2c2172f5"
+      },
+      "criteria": [
+        {
+          "id": "NFR-3.a",
+          "text": "The bot replies within 2 s, not counting any artificial thinking delay.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-4",
+      "kind": "non-functional",
+      "text": "Total Claude API spend stays under **$25/month** (target), with a **$30/month hard spend limit** set in the Console.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Monthly cost",
+      "sources": [
+        "BR-4"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "AI cost aims for under $25 a month, never over $30",
+        "text_sha": "229f64d8"
+      },
+      "criteria": [
+        {
+          "id": "NFR-4.a",
+          "text": "Monthly Claude spend, from the usage ledger, stays under $25.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-4.b",
+          "text": "A $30 monthly hard spend limit is set in the Console.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-5",
+      "kind": "non-functional",
+      "text": "Every API response's token usage (input, output, cache creation, cache read) is recorded and summed per game and per month.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Cost visibility",
+      "sources": [
+        "BR-4"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "AI cost is tracked per game and per month",
+        "text_sha": "303aed3f"
+      },
+      "criteria": [
+        {
+          "id": "NFR-5.a",
+          "text": "Every API response's token usage (input, output, cache creation, cache read) is recorded.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-5.b",
+          "text": "Recorded usage is summed per game and per month.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-6",
+      "kind": "non-functional",
+      "text": "100% of the moves the tutor mentions are legal in the position it is talking about. 100% of the evaluations it quotes match a tool result from that turn. Checked by the eval suite (NFR-10).",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Factual accuracy",
+      "sources": [
+        "BR-3"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "Tutor's moves and scores are checked to be legal and real",
+        "text_sha": "5c73db97"
+      },
+      "criteria": [
+        {
+          "id": "NFR-6.a",
+          "text": "In the eval suite, every move the tutor mentions is legal in the position it is talking about.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-6.b",
+          "text": "In the eval suite, every evaluation the tutor quotes matches a tool result from that turn.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-7",
+      "kind": "non-functional",
+      "text": "In ≥ 90% of graded eval cases, the tutor's first message at a key moment doesn't reveal the best move.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Pedagogy",
+      "sources": [
+        "BR-2"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "Tutor usually lets you find the move before showing it",
+        "text_sha": "04f3a952"
+      },
+      "criteria": [
+        {
+          "id": "NFR-7.a",
+          "text": "In at least 90% of graded eval cases, the tutor's first message at a key moment does not reveal the best move.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-8",
+      "kind": "non-functional",
+      "text": "Every tutor reply matches a versioned schema (for example `{ speak, kind, message, hint, reveal, arrows[] }`) and is validated when it arrives. A reply that fails validation follows a defined failure path (retry once, then show a generic \"couldn't analyze this one\" message) and never shows unvalidated output.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Output contract",
+      "sources": [
+        "BR-3"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "Malformed tutor replies are never shown",
+        "text_sha": "a16fca38"
+      },
+      "criteria": [
+        {
+          "id": "NFR-8.a",
+          "text": "Every tutor reply is validated against a versioned schema when it arrives.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-8.b",
+          "text": "A reply that fails validation is retried once, then replaced by a generic \"couldn't analyze this one\" message.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-8.c",
+          "text": "Output that has not passed validation is never shown.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-9",
+      "kind": "non-functional",
+      "text": "If the Claude API is unavailable, rate-limited, or out of budget, sparring games keep working without coaching and the UI tells the player why.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Degradation",
+      "sources": [
+        "BR-1",
+        "BR-4"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "Games keep working if the AI service is down",
+        "text_sha": "7bc85344"
+      },
+      "criteria": [
+        {
+          "id": "NFR-9.a",
+          "text": "When the Claude API is unavailable, rate-limited or out of budget, sparring games keep working without coaching.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-9.b",
+          "text": "In that case the UI tells the player why coaching is off.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-10",
+      "kind": "non-functional",
+      "text": "Prompts, tool schemas, and eval sets are stored in the repository and versioned. Every change to them goes through the eval suite before it is merged.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Regression gate",
+      "sources": [
+        "BR-3"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "Every tutor change is tested before release",
+        "text_sha": "44cfffbe"
+      },
+      "criteria": [
+        {
+          "id": "NFR-10.a",
+          "text": "Prompts, tool schemas and eval sets are stored in the repository and versioned.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-10.b",
+          "text": "A change to a prompt, tool schema or eval set cannot be merged until the eval suite has passed on it.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-11",
+      "kind": "non-functional",
+      "text": "The app does not read positions from other sites, offers no browser extension or overlay, and makes no attempt to import a game in progress.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Fair play",
+      "sources": [
+        "BR-5"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "Fair play: no help in games on other sites",
+        "text_sha": "d623c9bb"
+      },
+      "criteria": [
+        {
+          "id": "NFR-11.a",
+          "text": "The app does not read positions from other sites, offers no browser extension or overlay, and has no way to import a game in progress.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-12",
+      "kind": "non-functional",
+      "text": "The API key is never committed. It comes only from a runtime environment variable or a credential helper.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Secrets",
+      "sources": [
+        "BR-3"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "Keys and secrets are never stored in the code",
+        "text_sha": "519ff14d"
+      },
+      "criteria": [
+        {
+          "id": "NFR-12.a",
+          "text": "No API key or other secret is present in any tracked file.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-12.b",
+          "text": "The API key is read only from a runtime environment variable or a credential helper.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-13",
+      "kind": "non-functional",
+      "text": "Runs locally with a single command. All configuration (model ID, thresholds, rating band) comes from versioned config plus environment variables, so the app can be deployed later without code changes.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "title": "Portability",
+      "sources": [
+        "BR-3"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "Easy to run and deploy",
+        "text_sha": "317a2c16"
+      },
+      "criteria": [
+        {
+          "id": "NFR-13.a",
+          "text": "The app runs locally with a single command.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-13.b",
+          "text": "The model ID, thresholds and rating band come from versioned config plus environment variables, so deploying needs no code change.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-14",
+      "kind": "non-functional",
+      "text": "A game in progress, with the tutor's messages and chat, survives a page refresh, a server restart and a redeploy. Every move and tutor message is saved before it is acknowledged; on startup the server resumes games still in progress instead of abandoning them. The game's address (`/games/<id>`) reopens it. While the server can't be reached, the UI says it is reconnecting and keeps retrying, and it offers a new game only when the server says the game doesn't exist. *Added by A5, 2026-11-15.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-15",
+          "change": "added",
+          "ref": "A5",
+          "legacy": true
+        }
+      ],
+      "title": "Game survival",
+      "sources": [
+        "BR-1"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "A game survives a refresh, restart or update",
+        "text_sha": "cd174ff2"
+      },
+      "criteria": [
+        {
+          "id": "NFR-14.a",
+          "text": "A game in progress, with the tutor's messages and chat, survives a page refresh, a server restart and a redeploy.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-14.b",
+          "text": "Every move and tutor message is saved before it is acknowledged.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-14.c",
+          "text": "On startup, the server resumes games still in progress instead of abandoning them.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-14.d",
+          "text": "The game's address (/games/<id>) reopens it.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-14.e",
+          "text": "While the server can't be reached, the UI says it is reconnecting and keeps retrying, and offers a new game only when the server says the game doesn't exist.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-15",
+      "kind": "non-functional",
+      "text": "Anything the app exposes for the dashboard (FR-26, FR-29, FR-31) holds versions, counts and events from a fixed list of codes: no log lines, no free text, no PGN or FEN, no chat text, nothing a player typed. *Added by A7, 2026-11-16; amended by A9, 2026-11-17.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-16",
+          "change": "added",
+          "ref": "A7",
+          "legacy": true
+        },
+        {
+          "version": 2,
+          "date": "2026-11-17",
+          "change": "amended",
+          "ref": "A9",
+          "legacy": true
+        }
+      ],
+      "title": "Operational privacy",
+      "sources": [
+        "BR-6",
+        "BR-5"
+      ],
+      "client": {
+        "group": "Client dashboard",
+        "label": "The dashboard never shows anything a player typed or said",
+        "text_sha": "93717cde"
+      },
+      "criteria": [
+        {
+          "id": "NFR-15.a",
+          "text": "What the app exposes for the dashboard holds only versions, counts and events from the fixed list of codes.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-15.b",
+          "text": "It contains no log lines, free text, PGN or FEN, chat text, or anything a player typed.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-16",
+      "kind": "non-functional",
+      "text": "Every merged PR carries a one-sentence client note in plain language, checked by CI (#61). Every production incident gets an issue with the `incident` label and four plain sections: what happened, who was affected, what was done, what prevents a repeat (#65). *Added by A7, 2026-11-16.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-16",
+          "change": "added",
+          "ref": "A7",
+          "legacy": true
+        }
+      ],
+      "title": "Change and incident visibility",
+      "sources": [
+        "BR-6"
+      ],
+      "client": {
+        "group": "Client dashboard",
+        "label": "Every change comes with a plain note, and every outage gets a write-up",
+        "text_sha": "02f3cf7d"
+      },
+      "criteria": [
+        {
+          "id": "NFR-16.a",
+          "text": "Every merged PR carries a one-sentence client note in plain language, and CI checks it.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-16.b",
+          "text": "Every production incident gets an issue labelled incident with four sections: what happened, who was affected, what was done, what prevents a repeat.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-17",
+      "kind": "non-functional",
+      "text": "Logs never contain secrets, chat text or anything a player typed. Game IDs and UCI moves are allowed. NFR-15 still governs what the dashboard gets; the logs (IR-11) are private to the developer. (#81) *Added by A8, 2026-11-28.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-28",
+          "change": "added",
+          "ref": "A8",
+          "legacy": true
+        }
+      ],
+      "title": "Log content",
+      "sources": [
+        "BR-3",
+        "BR-5"
+      ],
+      "client": {
+        "excluded": "Developer-only: what the private logs may contain. They are never shown to the client; NFR-15 covers the dashboard.",
+        "text_sha": "eeb2e6f3"
+      },
+      "criteria": [
+        {
+          "id": "NFR-17.a",
+          "text": "Logs never contain secrets, chat text, or anything a player typed.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-17.b",
+          "text": "Game IDs and UCI moves may appear in logs.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "NFR-18",
+      "kind": "non-functional",
+      "text": "`docs/glossary.json` holds the client wording for every FR, NFR and dashboard event code (`config/ops-events.json`), or a reason it is excluded. It is written by a person, never generated. CI checks it against `docs/requirements.md` and the event-code list, and fails on a missing, stale or duplicate entry (#83). Each requirement's entry records a fingerprint of the requirement text its wording was reviewed against, and CI also fails when that text has changed since, until a person re-reads the wording and re-stamps it (#110). *Added by A10, 2026-11-19; amended by A12, 2026-11-28.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-19",
+          "change": "added",
+          "ref": "A10",
+          "legacy": true
+        },
+        {
+          "version": 2,
+          "date": "2026-11-28",
+          "change": "amended",
+          "ref": "A12",
+          "legacy": true
+        }
+      ],
+      "title": "Requirement catalog",
+      "sources": [
+        "BR-6"
+      ],
+      "client": {
+        "excluded": "Internal process: how this list is kept current.",
+        "text_sha": "8d135437"
+      },
+      "criteria": [
+        {
+          "id": "NFR-18.a",
+          "text": "Every FR and NFR has client wording (a group and a label) or a reason it is excluded, and every dashboard event code has a label.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-18.b",
+          "text": "CI fails on a missing, stale or duplicate wording entry.",
+          "lifecycle": "proposed"
+        },
+        {
+          "id": "NFR-18.c",
+          "text": "Each requirement's wording records the fingerprint of the text it was reviewed against, and CI fails when the text has changed since, until a person re-reads the wording and re-stamps it.",
+          "lifecycle": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "IR-1",
+      "kind": "infrastructure",
+      "text": "Node.js LTS and pnpm. The exact versions are pinned in the repo.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "NFR-13"
+      ]
+    },
+    {
+      "id": "IR-2",
+      "kind": "infrastructure",
+      "text": "Stockfish runs as an npm (WebAssembly) dependency pinned in the lockfile. A native binary can be used instead through `STOCKFISH_PATH`. Both sit behind one `Engine` interface.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "FR-16",
+        "FR-17",
+        "NFR-2"
+      ]
+    },
+    {
+      "id": "IR-3",
+      "kind": "infrastructure",
+      "text": "One Stockfish process per active game, with analysis requests queued one at a time (UCI handles one search at a time per process).",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "FR-6",
+        "NFR-2"
+      ]
+    },
+    {
+      "id": "IR-4",
+      "kind": "infrastructure",
+      "text": "A Claude API key with enough rate limit headroom (requests per minute, input and output tokens per minute) for a single user. Expected peak: about 3 requests in a burst per key moment.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "FR-8",
+        "NFR-1"
+      ]
+    },
+    {
+      "id": "IR-5",
+      "kind": "infrastructure",
+      "text": "Responses stream from the back end to the browser (SSE or WebSocket).",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "NFR-1"
+      ]
+    },
+    {
+      "id": "IR-6",
+      "kind": "infrastructure",
+      "text": "Prompt caching on the stable prefix: tool definitions, then the system prompt, then the repertoire context. Changing content (game state, move history) goes last.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "NFR-4"
+      ]
+    },
+    {
+      "id": "IR-7",
+      "kind": "infrastructure",
+      "text": "Local persistent storage (a single SQLite file) for games, the usage ledger, and a cache of Lichess explorer responses.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "FR-5",
+        "NFR-5",
+        "FR-18"
+      ]
+    },
+    {
+      "id": "IR-8",
+      "kind": "infrastructure",
+      "text": "Outbound HTTPS access to the Lichess explorer API, authenticated with a personal token (`LICHESS_TOKEN`, a runtime secret), with responses cached and respecting Lichess's rate limits.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "FR-2",
+        "FR-18",
+        "NFR-12"
+      ]
+    },
+    {
+      "id": "IR-9",
+      "kind": "infrastructure",
+      "text": "The model ID is set per environment in versioned config and pinned to an exact model ID.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-04",
+          "change": "accepted",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "NFR-10",
+        "NFR-13"
+      ]
+    },
+    {
+      "id": "IR-10",
+      "kind": "infrastructure",
+      "text": "Dashboard secrets: `OPS_STATS_TOKEN` (FR-29) and `DEMO_TOKEN` (FR-28) are runtime environment variables on the server; a feature whose secret is unset is off. A push to `main` sends a `repository_dispatch` with the merged commit to the dashboard repo, using a token stored only in Actions secrets (#63). The merge ping also carries the glossary: the dashboard repo mirrors `docs/glossary.json` at the merged commit (NFR-18). *Added by A7, 2026-11-16; amended by A10, 2026-11-19.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-16",
+          "change": "added",
+          "ref": "A7",
+          "legacy": true
+        },
+        {
+          "version": 2,
+          "date": "2026-11-19",
+          "change": "amended",
+          "ref": "A10",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "FR-28",
+        "FR-29",
+        "NFR-12",
+        "NFR-16",
+        "NFR-18"
+      ]
+    },
+    {
+      "id": "IR-11",
+      "kind": "infrastructure",
+      "text": "App logs ship to Grafana Cloud Logs (Loki) from inside the server, through a pino transport. The endpoint, user and token (`GRAFANA_LOKI_URL`, `GRAFANA_LOKI_USER`, `GRAFANA_LOKI_TOKEN`) are runtime environment variables on Render (NFR-12); if any is unset, nothing is sent. A failure to ship never stops the server. (#81) *Added by A8, 2026-11-28.*",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-11-28",
+          "change": "added",
+          "ref": "A8",
+          "legacy": true
+        }
+      ],
+      "sources": [
+        "NFR-12",
+        "NFR-13",
+        "NFR-17"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "code": "deploy.live",
+      "label": "A new version of the app went live"
+    },
+    {
+      "code": "tutor.reply",
+      "label": "The tutor answered a question"
+    },
+    {
+      "code": "tutor.failed",
+      "label": "The tutor couldn't answer a question"
+    },
+    {
+      "code": "explorer.unreachable",
+      "label": "The opening database couldn't be reached, so the bot used the engine"
+    }
+  ]
+}
