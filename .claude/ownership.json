@@ -9,7 +9,9 @@
   ],
   "edit_scope_mode": "block",
   "agents": {
-    "checks-agent":       { "kind": "implementation", "owns": ["packages/requirements/**", "scripts/checks/**", "scripts/tsconfig.json", ".github/workflows/ci.yml"] },
+    "checks-agent":       { "kind": "implementation", "owns": ["packages/requirements/**", "scripts/checks/**", "scripts/tsconfig.json", ".github/workflows/ci.yml", ".github/workflows/incident.yml", ".github/ISSUE_TEMPLATE/**"] },
+    "engine-agent":       { "kind": "implementation", "owns": ["packages/engine/**"] },
+    "app-agent":          { "kind": "implementation", "owns": ["apps/**", "render.yaml"] },
     "reviewer":           { "kind": "read-only", "owns": [] },
     "researcher":         { "kind": "read-only", "owns": [] },
     "requirements-agent": { "kind": "read-only", "owns": [] }
