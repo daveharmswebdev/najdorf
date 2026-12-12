@@ -95,6 +95,46 @@ describe("incident: production incident write-ups", () => {
     expect(checkIncident(hidden).message).toContain('missing "## What was done"');
   });
 
+  it("[NFR-16.b] headings inside a fenced code block are code, not sections", () => {
+    // Every section exists only inside a fence: all four are missing, for both fence kinds and longer fences.
+    for (const [open, close] of [["```", "```"], ["~~~", "~~~"], ["````markdown", "`````"], ["~~~~", "~~~~~~"]]) {
+      const r = checkIncident(`${open}\n${writeUp()}\n${close}\n`);
+      expect(r.ok, open).toBe(false);
+      for (const h of HEADINGS) expect(r.message, `${open} ${h}`).toContain(`"${h}"`);
+      expect(r.message).toContain("is missing");
+    }
+    // An unclosed fence runs to the end of the write-up, as GitHub renders it.
+    expect(checkIncident(`\`\`\`\n${writeUp()}`)).toMatchObject({ ok: false });
+    // A shorter or different fence does not close it: the sections inside stay code.
+    const mismatched = checkIncident(`\`\`\`\`\n~~~\n\`\`\`\n${writeUp()}\n\`\`\`\`\n`);
+    expect(mismatched.ok).toBe(false);
+    expect(mismatched.message).toContain('missing "## What happened"');
+    // One section only inside a fence is missing; the rest still count.
+    const one = writeUp({ "## What was done": null }).replace("## What prevents a repeat", "```\n## What was done\nRestarted.\n```\n## What prevents a repeat");
+    const r = checkIncident(one);
+    expect(r.message).toContain('missing "## What was done"');
+    expect(r.message).not.toContain('"## What happened"');
+    // A "##" line inside a fence does not end the section it sits in, and a fence with text is content.
+    const fenced = writeUp({ "## What happened": "```\n## not a heading\nERROR timeout\n```" });
+    expect(checkIncident(fenced)).toMatchObject({ ok: true });
+    // A fenced block with nothing in it is not content.
+    expect(checkIncident(writeUp({ "## What happened": "```\n\n```" })).message).toContain('empty "## What happened"');
+    // A comment marker inside a fence is shown as code, so it hides nothing after it.
+    expect(checkIncident(writeUp({ "## What happened": "```\n<!-- shown as code\n```" }))).toMatchObject({ ok: true });
+  });
+
+  it("[NFR-16.b] a section holding only subheadings is empty; a subheading followed by text is filled in", () => {
+    for (const h of HEADINGS) {
+      for (const only of ["### TBD", "### TBD\n#### Later\n", "###", "### TBD\n<!-- fill in -->"]) {
+        const r = checkIncident(writeUp({ [h]: only }));
+        expect(r.ok, `${h}: ${JSON.stringify(only)}`).toBe(false);
+        expect(r.message).toContain(`empty "${h}"`);
+        expect(r.message.split("\n")).toHaveLength(1);
+      }
+      expect(checkIncident(writeUp({ [h]: "### Timeline\n- 19:30 restarted" })), h).toMatchObject({ ok: true });
+    }
+  });
+
   it("[NFR-16.b] an empty or null-bodied write-up fails, naming every missing section on one line", () => {
     const r = checkIncident("");
     expect(r.ok).toBe(false);
@@ -172,7 +212,7 @@ describe("incident: production incident write-ups", () => {
     }
   });
 
-  it("[NFR-16.b] the workflow triggers on issues, runs only for incident-labelled issues, runs the same entry point, and comments on failure", () => {
+  it("[NFR-16.b] the workflow triggers on issues, runs only for incident-labelled issues, runs the same entry point, and comments on the issue", () => {
     const wf = readFileSync(WORKFLOW, "utf8");
     expect(wf).toMatch(/^on:\n\s+issues:\n\s+types: \[opened, edited, labeled\]$/m);
     expect(wf).toMatch(/^permissions:\n\s+contents: read\n\s+issues: write$/m);
@@ -180,9 +220,9 @@ describe("incident: production incident write-ups", () => {
     expect(wf).toContain("if: contains(github.event.issue.labels.*.name, 'incident')");
     expect(wf).toContain("node-version-file: .nvmrc");
     expect(wf).toContain('node --no-warnings scripts/checks/incident.ts "$GITHUB_EVENT_PATH"');
-    expect(wf).toMatch(/if: failure\(\)/);
+    expect(wf).toMatch(/if: always\(\) && \(steps\.check\.outcome == 'failure'/);
     expect(wf).toContain("GH_TOKEN: ${{ github.token }}");
-    expect(wf).toMatch(/gh issue comment .*--body-file/);
+    expect(wf).toContain('-F body=@"$RUNNER_TEMP/comment.md"');
     // No issue text is spliced into a shell command: the comment reads the check output from a file.
     expect(wf).not.toMatch(/\$\{\{\s*github\.event\.issue\.(body|title)/);
   });

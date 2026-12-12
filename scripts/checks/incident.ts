@@ -23,28 +23,98 @@ export const INCIDENT_LABEL = "incident";
 
 // A section runs until the next level-1 or level-2 heading; ### subsections belong to it.
 const SECTION_END = /^#{1,2}\s/;
-// HTML comments are prompts, not content. An unclosed comment hides everything after it, as GitHub renders it.
-const COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
+// Any ATX heading, including an empty one such as "###". A section holding only these is empty.
+const ANY_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/;
+// A fenced code block opens with three or more backticks or tildes (backtick info strings hold no backtick)
+// and closes with a line of the same character, at least as long, and nothing else.
+const FENCE_OPEN = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
+const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 
 function headingPattern(section: string): RegExp {
   return new RegExp(`^##[ \\t]+${section}[ \\t]*$`, "i");
 }
 
+/** One line as GitHub renders it: `code` lines sit inside a fenced block, so they are never headings. */
+interface Line {
+  text: string;
+  code: boolean;
+}
+
+/**
+ * The write-up's lines with what GitHub hides removed and code marked. HTML comments are prompts, not
+ * content; an unclosed comment hides everything after it. A fenced block is code: its headings are not
+ * sections, a comment marker inside it hides nothing, and an unclosed fence runs to the end.
+ */
+function renderedLines(body: string): Line[] {
+  const out: Line[] = [];
+  let fence: { char: string; length: number } | undefined;
+  let inComment = false;
+  for (const raw of body.replace(/\r\n?/g, "\n").split("\n")) {
+    if (fence) {
+      const close = FENCE_CLOSE.exec(raw);
+      if (close && close[1]![0] === fence.char && close[1]!.length >= fence.length) {
+        fence = undefined;
+        out.push({ text: "", code: true });
+      } else {
+        out.push({ text: raw, code: true });
+      }
+      continue;
+    }
+    if (!inComment) {
+      const open = FENCE_OPEN.exec(raw);
+      if (open) {
+        fence = { char: open[1]![0]!, length: open[1]!.length };
+        out.push({ text: "", code: true });
+        continue;
+      }
+    }
+    let rest = raw;
+    let kept = "";
+    while (rest !== "") {
+      if (inComment) {
+        const end = rest.indexOf("-->");
+        if (end === -1) rest = "";
+        else {
+          rest = rest.slice(end + 3);
+          inComment = false;
+        }
+      } else {
+        const start = rest.indexOf("<!--");
+        if (start === -1) {
+          kept += rest;
+          rest = "";
+        } else {
+          kept += rest.slice(0, start);
+          rest = rest.slice(start + 4);
+          inComment = true;
+        }
+      }
+    }
+    out.push({ text: kept, code: false });
+  }
+  return out;
+}
+
+/** Content is a non-blank line that is code or not a heading: subheadings alone leave a section empty. */
+function isContent(line: Line): boolean {
+  return line.text.trim() !== "" && (line.code || !ANY_HEADING.test(line.text));
+}
+
 /** Checks an incident write-up for its four sections. Pure. */
 export function checkIncident(body: string): IncidentResult {
-  const lines = body.replace(/\r\n?/g, "\n").replace(COMMENT, "").split("\n");
+  const lines = renderedLines(body);
   const missing: string[] = [];
   const empty: string[] = [];
   for (const section of SECTIONS) {
     const pattern = headingPattern(section);
-    const start = lines.findIndex((l) => pattern.test(l));
+    const start = lines.findIndex((l) => !l.code && pattern.test(l.text));
     if (start === -1) {
       missing.push(`"## ${section}"`);
       continue;
     }
-    let end = lines.findIndex((l, i) => i > start && SECTION_END.test(l));
+    let end = lines.findIndex((l, i) => i > start && !l.code && SECTION_END.test(l.text));
     if (end === -1) end = lines.length;
-    if (lines.slice(start + 1, end).join("").trim() === "") empty.push(`"## ${section}"`);
+    if (!lines.slice(start + 1, end).some(isContent)) empty.push(`"## ${section}"`);
   }
   if (missing.length === 0 && empty.length === 0) {
     return { ok: true, message: "The incident write-up has all four sections filled in." };

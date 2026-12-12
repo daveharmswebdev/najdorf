@@ -31,9 +31,27 @@ jobs:
         run: |
           set -o pipefail
           node --no-warnings scripts/checks/incident.ts "$GITHUB_EVENT_PATH" | tee "$RUNNER_TEMP/incident.txt"
-      - name: Say on the issue what to fix
-        if: failure() && steps.check.outcome == 'failure'
+      # One bot comment per issue, found by its hidden marker line and edited on every run: it says what
+      # to fix while the check fails and that the write-up is complete once it passes. The decision is
+      # scripts/checks/incident-comment.ts (tested); issue text only travels through files, never the shell.
+      - name: Keep one comment on the issue saying what to fix
+        if: always() && (steps.check.outcome == 'failure' || steps.check.outcome == 'success')
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ github.event.issue.number }}
-        run: gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/incident.txt"
+          OUTCOME: ${{ steps.check.outcome }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" \
+            --jq '.[] | {id, body, user: .user.login}' > "$RUNNER_TEMP/comments.jsonl"
+          plan=$(node --no-warnings scripts/checks/incident-comment.ts \
+            "$RUNNER_TEMP/comments.jsonl" "$OUTCOME" "$RUNNER_TEMP/incident.txt" "$RUNNER_TEMP/comment.md")
+          read -r action id <<< "$plan"
+          case "$action" in
+            create) gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null ;;
+            update) gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null ;;
+            none) ;;
+            *) echo "Unexpected plan: $plan"; exit 1 ;;
+          esac
+          echo "Incident comment: $plan"
