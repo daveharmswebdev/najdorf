@@ -1,0 +1,27 @@
+# Render Blueprint for najdorf (#4; plan section 11, D12). Create it once from the Render dashboard
+# (New → Blueprint → this repository); after that, main deploys itself when CI passes.
+# Until slice 1, the service serves a placeholder page; slice 1 replaces it with the game.
+services:
+  - type: web
+    name: najdorf
+    runtime: node
+    plan: starter # always on; can attach a disk for saved games later (slice 4)
+    numInstances: 1
+    buildCommand: pnpm install --frozen-lockfile
+    startCommand: pnpm --filter @najdorf/server start
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    # Commits that touch only files the running app never reads don't redeploy.
+    buildFilter:
+      ignoredPaths:
+        - docs/**
+        - .claude/**
+        - requirements/**
+        - CLAUDE.md
+        - README.md
+    envVars:
+      - key: NODE_VERSION
+        value: "24" # D10
+      - key: HOST
+        value: 0.0.0.0
+      # Secrets: set in the Render dashboard, never in this file (NFR-12). None needed yet.

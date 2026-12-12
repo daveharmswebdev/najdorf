@@ -1,0 +1,10 @@
+{
+  "name": "@najdorf/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --no-warnings src/main.ts",
+    "typecheck": "tsc --noEmit"
+  }
+}
