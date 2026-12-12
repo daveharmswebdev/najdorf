@@ -1,0 +1,25 @@
+{
+  "brief_id": "019-review-promise-board-r1",
+  "agent": "reviewer",
+  "issue": 18,
+  "base_sha": "6fda515",
+  "scratch_dir": "/private/tmp/claude-501/s/419977112196/scratchpad/019-review-promise-board-r1",
+  "objective": "Review the commit range aef5a39..6fda515 (branch worktree-agent-acc2abdf951e5c796) produced by app-agent for brief 018-promise-board-r1 (issue #18, slice 1b: the promise board at GET /promises). Return findings (blocking/major/minor, file:line, evidence) on: correctness of apps/server/src/promises.ts (the TEST_CALL regex: titles it misses or wrongly counts in this repo's real test files, e.g. multi-line it( calls, titles built by concatenation or template interpolation, it.each forms; tag extraction; grouping and order; the totals population and whether it matches .claude/scripts/unproven.ts; HTML escaping and URL construction of blob/commit links), apps/server/src/scan.ts (the walk: symlinks, unreadable dirs, .claude/worktrees under the repo, startup cost), apps/server/src/server.ts and runtime.ts (the board is built at startup: what happens if the requirements file is missing or invalid on Render, does it crash the game server; /api/health unchanged; RENDER_GIT_COMMIT full sha), render.yaml (only requirements/** removed from ignoredPaths). Whether each test tagged [FR-32.a], [FR-32.b], [FR-32.c], [FR-32.d] really proves its criterion (would fail if the promise broke); criteria nothing covers; contract violations (files outside apps/** and render.yaml, new dependencies, anything on the page typed by hand). Done means each criterion has a verdict: proven, weakly proven, or not proven.",
+  "criteria": [
+    "FR-32.a",
+    "FR-32.b",
+    "FR-32.c",
+    "FR-32.d"
+  ],
+  "contract": "The implementation brief is .claude/orchestration/briefs/018-promise-board-r1.json at the main repo root. The spoke worktree is .claude/worktrees/agent-acc2abdf951e5c796; read files there or with git show 6fda515:<path>. Coordinator measurements at 6fda515: pnpm test 300 passed, typecheck clean; `node --no-warnings .claude/scripts/unproven.ts` there gives 128 accepted / 21 proven / 0 signed off / 107 not yet, which the spoke says the page also shows. Base commit aef5a39 (coordinator) added @najdorf/requirements as a server dependency. Accepted by the coordinator, do not report: no styling polish, delivery stages or daily numbers (out of slice scope); the repo URL is a constant in apps/server/src/config.ts; the test importing .claude/scripts/unproven.ts. Already known (the spoke's finding): unproven.ts counts a tag on any line of a test file while the board counts only it()/test() titles; report only a concrete case in today's repo where they disagree.",
+  "scope": [],
+  "negative": [
+    "Read-only: do not edit, commit, or run anything that writes to the repo."
+  ],
+  "rubric": [
+    "Every finding has file:line and evidence (a quote or a command output); no speculation.",
+    "Each of the four criteria gets a verdict on its tagged tests."
+  ],
+  "concurrency": "None: nothing else is in flight.",
+  "round": 1
+}

@@ -1,0 +1,40 @@
+{
+  "brief_id": "018-promise-board-r1",
+  "agent": "app-agent",
+  "issue": 18,
+  "base_sha": "aef5a39",
+  "scratch_dir": "/private/tmp/claude-501/s/419977112196/scratchpad/018-promise-board-r1",
+  "objective": "Issue #18, slice 1b (the promise board, D14): a public page at GET /promises on the live app, no login, that shows every client-visible promise and whether it is proven, built entirely from the deployed checkout. Build: (A) a pure module apps/server/src/promises.ts: given the parsed requirements file, the test files (path relative to the repo root + content) and the commit, compute the board: every requirement with lifecycle accepted that has client.label and no client.excluded, grouped by client.group (groups and requirements in the order they first appear in the requirements file), each with its label and its accepted criteria only (id + text). Each criterion's status: proven if some test whose title carries the tag [ID] exists (name every such test: its title, its file, its line); otherwise signed off if criterion.signoff exists (show by and date); otherwise not yet proven. Proven wins over signed off, matching .claude/scripts/unproven.ts. Totals: proven, signed off, not yet proven, out of all accepted criteria of all accepted requirements (the same population and rule as unproven.ts, including requirements with no client wording, so the totals agree with the coordinator's count; say on the page that the totals cover every accepted criterion). (B) a scanner that, from the repo root (findRoot from @najdorf/requirements, or a path passed in), walks the filesystem (not git: Render's checkout may have no .git) for *.test.ts, *.test.tsx and *.spec.ts files, skipping node_modules, .git and .claude (the harness tests use made-up requirement IDs; they are fixtures, not evidence), and extracts test titles from it(...) / test(...) calls (including .only/.skip/.each forms you meet in the repo) whose title string contains a criterion tag, with the 1-based line. (C) GET /promises in server.ts: server-rendered HTML, plain CSS, no script needed, every text value escaped. Shows the commit (linked to https://github.com/daveharmswebdev/najdorf/commit/<full sha>) and the totals at the top; then each group, each requirement's label, its criteria with ID, text and status; each proven criterion names its test title(s) and links each to https://github.com/daveharmswebdev/najdorf/blob/<full sha>/<path>#L<line>. Build the board once at startup (the deployed files don't change while it runs) and serve it from memory. The game page footer gets a link to /promises. Version: runtime.ts already reads RENDER_GIT_COMMIT (sliced to 7 for display); keep the short form for display and /api/health exactly as is, but carry the full SHA for links. Locally (no RENDER_GIT_COMMIT) show 'dev (not a deployed commit)', with no commit link, and link test files at blob/main. (D) render.yaml: remove requirements/** from buildFilter.ignoredPaths (the running app now reads the requirements file, so a decision recorded there must redeploy) and update the comment; nothing else in it changes.",
+  "criteria": [
+    "FR-32.a",
+    "FR-32.b",
+    "FR-32.c",
+    "FR-32.d"
+  ],
+  "contract": "Premises checked by the coordinator at base aef5a39 (run, not assumed): pnpm test 289 passed, pnpm typecheck clean. Commit aef5a39 added \"@najdorf/requirements\": \"workspace:*\" to apps/server/package.json and updated pnpm-lock.yaml; from apps/server, import(\"@najdorf/requirements\") resolves and exports findRoot, pathsFor, readJson, REQUIREMENTS_PATH, byId, sortIds and the types (RequirementsFile, Requirement, Criterion, Client; see the contract file types.ts). Read the library, never change packages/requirements. The requirements file today: 67 accepted requirements, 42 with client.label, 6 client groups in file order: Playing games, Coaching during the game, Ask the tutor, Calculation training, Client dashboard, Quality. Criterion.signoff is {date, by, note}; no criterion is signed off yet, so test signed-off rendering with a fixture. Current counts from `node --no-warnings .claude/scripts/unproven.ts`: 128 accepted criteria, 17 proven by a tagged test, 0 signed off, 111 not yet proven; your branch adds FR-32.a-d, so after your round the real page should say 21 proven, 0 signed off, 107 not yet, of 128 (state the numbers your real-repo test sees in the return). How tests carry tags today: every tagged test title starts with the tag, one tag per title, e.g. it(\"[FR-3.b] ...\") and it(\"[NFR-16.b] ...\"), in apps/*/test, packages/*/test and scripts/checks/test; the regex unproven.ts uses is \\[(BR|FR|NFR|IR)-[0-9]+\\.[a-z]\\]. Do not count a tag that appears only in a comment, a fixture string or a describe() title. The GitHub repository is https://github.com/daveharmswebdev/najdorf (constant in config, not inferred). Render serves from a checkout of the whole repo after `pnpm install --frozen-lockfile` and starts `pnpm --filter @najdorf/server start` (cwd apps/server), so the repo root is two levels up; use findRoot. Keep GET /api/health and the game page and API exactly as they are, except for the footer link. Tests: Vitest picks up apps/*/test/**/*.test.ts; use fixture requirement files and in-memory test-file lists for the pure module, a temp directory for the scanner, and the existing server test pattern for the route. Fixtures: your own test files are scanned too (both by your scanner and by unproven.ts, which counts any line carrying a tag). So fixture requirement IDs and fixture test-source strings must use IDs that do not exist in the requirements file (e.g. FR-900.a, NFR-901.b), never real ones, or the fixtures themselves would count as proof.",
+  "contract_files": [
+    "apps/server/src/server.ts",
+    "apps/server/src/runtime.ts",
+    ".claude/scripts/unproven.ts",
+    "render.yaml",
+    "packages/requirements/src/types.ts"
+  ],
+  "scope": [
+    "apps/**",
+    "render.yaml"
+  ],
+  "negative": [
+    "Do not edit files outside scope, docs, config, .github, root files or the lockfile.",
+    "No new dependencies.",
+    "Do not edit packages/**, .claude/**, requirements/**, root package.json, pnpm-lock.yaml or .github. If you need any of those changed, return failure out-of-scope-required naming the change.",
+    "Nothing on the page is typed by hand: no hard-coded criterion IDs, labels, groups, statuses or counts in apps/server/src."
+  ],
+  "rubric": [
+    "Tests first (red then green), each named with its [criterion ID], each failing if its criterion broke: [FR-32.a] GET /promises answers 200 with no credentials and lists a client-worded accepted requirement under its group and label with its accepted criteria, and leaves out proposed criteria, requirements that are not accepted, have no client label or are client.excluded; plus one test against the real requirements file that every accepted client-worded requirement label appears on the page. [FR-32.b] in a fixture: a criterion with a tagged test is proven; one with signoff and no test is signed off showing by and date; one with neither is not yet proven; proven wins over signoff; a tag found only under .claude/, node_modules, in a non-test file, a comment or a describe() title does not count. [FR-32.c] a proven criterion's entry names the test title and links to blob/<full sha>/<path>#L<line> with the right path and line. [FR-32.d] the page shows the short commit linked to commit/<full sha>, and totals that match the fixture; plus one test that the totals from the real repo scan equal unproven()'s counts from .claude/scripts/unproven.ts given the same lines (import its unproven function; do not shell out to git).",
+    "pnpm test and pnpm typecheck clean from the repo root.",
+    "files_changed lists every file changed in aef5a39..your head. Commit message names the criteria and #18.",
+    "In the return, for each evidence test, say in one line which breakage it would catch, and give the totals the real page shows."
+  ],
+  "concurrency": "No other spoke runs in parallel.",
+  "round": 1
+}

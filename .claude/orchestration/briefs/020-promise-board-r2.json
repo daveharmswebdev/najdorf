@@ -1,0 +1,31 @@
+{
+  "brief_id": "020-promise-board-r2",
+  "agent": "app-agent",
+  "issue": 18,
+  "base_sha": "6fda515",
+  "scratch_dir": "/private/tmp/claude-501/s/419977112196/scratchpad/020-promise-board-r2",
+  "objective": "Round 2 on your branch (worktree-agent-acc2abdf951e5c796, at 6fda515) for issue #18, fixing two reviewer findings from review 019. (1) MAJOR: nothing proves that the running app passes the deployed commit to the board. The reviewer changed runtime.ts:60 to `loadBoard({ sha: null })` and all 55 server tests still passed, so the 'at the deployed commit' part of FR-32.c and the 'commit it was built from' part of FR-32.d are only weakly proven. Add tests that go through start() (runtime.ts) with RENDER_GIT_COMMIT set to a made-up 40-hex sha, GET /promises from the started server, and expect the short sha linked to commit/<that full sha> and at least one test link at blob/<that full sha>/; name them [FR-32.c] and [FR-32.d]. Each must fail under that same mutation: run it and report it. (2) MINOR: the board is built synchronously in start() before listen, so if loadBoard throws (no requirements file, invalid JSON, a file without a requirements array, an unreadable directory during the scan) the game server never starts. Make the board fail on its own: start() catches a loadBoard error, logs it through deps.log (or console.error), and the server still serves the game and /api/health while /promises answers 503 with a plain one-line message saying the promise board could not be built. Prove it with a test that starts the app with a loader that throws (inject it; do not write a broken requirements file, the repo's hooks forbid that even in scratch copies) and checks /api/health is ok and /promises is 503. Out of scope this round, do not change: the TEST_CALL regex (skipIf/runIf/for and multi-line titles are not in the repo, and the [FR-32.d] real-repo totals test would catch a drift).",
+  "criteria": [
+    "FR-32.a",
+    "FR-32.b",
+    "FR-32.c",
+    "FR-32.d"
+  ],
+  "contract": "Base for this round: 6fda515, your own round-1 commit (300 tests pass, typecheck clean, verified by the coordinator). Reviewer evidence: runtime.ts:60 `const server = createServer({ version: config.version, games, promises: loadBoard({ sha: config.commit }) });` runs before listen; apps/server/test/start.test.ts deletes RENDER_GIT_COMMIT and checks only /api/health; the [FR-32.c]/[FR-32.d] tests build the Board by hand. start(env, deps) takes the env as a plain object, so a test can pass RENDER_GIT_COMMIT and PORT 0 without spawning a process; inject a fake createEngine as the existing runtime tests do, and close the server afterwards. If you add an injectable loader to StartDeps, keep the default as loadBoard. Keep /api/health, the game page and API, and readConfig's version exactly as they are. Fixture IDs in test strings stay made-up (FR-900.a etc.), never real ones.",
+  "scope": [
+    "apps/**",
+    "render.yaml"
+  ],
+  "negative": [
+    "Do not edit files outside scope, docs, config, .github, root files or the lockfile.",
+    "No new dependencies."
+  ],
+  "rubric": [
+    "Tests first: the new [FR-32.c] and [FR-32.d] through-start() tests fail at 6fda515 with the runtime.ts:60 mutation applied (sha: null) and pass without it; report the mutation run in tests_run. The failing-loader test fails before the fix (start() throws) and passes after.",
+    "pnpm test and pnpm typecheck clean from the repo root.",
+    "files_changed lists every file changed in 6fda515..your head. Commit message names the criteria and #18.",
+    "The requirements block lists all four criteria with their evidence tests, the round-1 ones still valid plus the new ones."
+  ],
+  "concurrency": "No other spoke runs in parallel.",
+  "round": 2
+}
