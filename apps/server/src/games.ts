@@ -9,6 +9,7 @@
 import { randomBytes } from "node:crypto";
 import { Chess } from "chess.js";
 import { MAX_STRENGTH, MIN_STRENGTH, STRENGTH_STEP, UCI_ELO_FLOOR, type Engine } from "@najdorf/engine";
+import { materialOf, type Material } from "./material.ts";
 
 export type Color = "white" | "black";
 export type Status = "playing" | "checkmate" | "stalemate" | "draw";
@@ -24,6 +25,8 @@ export interface GameState {
   status: Status;
   result: "1-0" | "0-1" | "1/2-1/2" | null;
   lastMove: { from: string; to: string } | null;
+  /** Captured pieces and the balance in pawns, counted from the pieces alone (FR-20). */
+  material: Material;
 }
 
 export type MoveInput = { from?: unknown; to?: unknown; promotion?: unknown; uci?: unknown };
@@ -215,6 +218,7 @@ export function createGames(options: GamesOptions): Games {
       status,
       result,
       lastMove: last ? { from: last.from, to: last.to } : null,
+      material: materialOf(chess),
     };
   }
 

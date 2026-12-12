@@ -1,6 +1,6 @@
 // The page's own logic (public/board.js), the part app.js draws from: tested with a stub fetch.
 import { describe, expect, it } from "vitest";
-import { isPromotion, piecesFrom, submit, view, type GameView } from "../public/board.js";
+import { isPromotion, materialView, piecesFrom, submit, view, type GameView } from "../public/board.js";
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const AFTER_E4_E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2";
@@ -15,6 +15,7 @@ const state = (over: Partial<GameView> = {}): GameView => ({
   status: "playing",
   result: null,
   lastMove: null,
+  material: { captured: { white: [], black: [] }, balance: { leader: null, pawns: 0 } },
   ...over,
 });
 
@@ -55,6 +56,37 @@ describe("drawing the server state", () => {
     expect(view(state({ status: "checkmate", result: "0-1" })).message).toBe("Checkmate. Black wins (0-1).");
     expect(view(state({ status: "stalemate", result: "1/2-1/2" })).message).toBe("Stalemate. Drawn (1/2-1/2).");
     expect(view(state()).message).toBe("Your move.");
+  });
+});
+
+describe("drawing the material", () => {
+  // White has taken a pawn and a knight (Black's pieces, drawn lowercase); Black has taken a pawn.
+  const material: GameView["material"] = { captured: { white: ["p", "n"], black: ["p"] }, balance: { leader: "white", pawns: 3 } };
+
+  it("[FR-20.a] each side's captures are drawn on that side's strip: White's at the bottom for a White player, at the top for a Black player", () => {
+    const asWhite = materialView(material, "white");
+    expect(asWhite.bottom).toEqual({ side: "white", pieces: ["p", "n"], balance: "+3" });
+    expect(asWhite.top).toEqual({ side: "black", pieces: ["P"], balance: "" });
+    const asBlack = materialView(material, "black");
+    expect(asBlack.top).toEqual({ side: "white", pieces: ["p", "n"], balance: "+3" });
+    expect(asBlack.bottom).toEqual({ side: "black", pieces: ["P"], balance: "" });
+  });
+
+  it("[FR-20.b] only the side that is ahead shows +N; equal material shows no number at all", () => {
+    const blackAhead = materialView({ captured: { white: [], black: ["r"] }, balance: { leader: "black", pawns: 5 } }, "white");
+    expect(blackAhead.top.balance).toBe("+5");
+    expect(blackAhead.bottom.balance).toBe("");
+    const even = materialView({ captured: { white: ["q"], black: ["q"] }, balance: { leader: null, pawns: 0 } }, "black");
+    expect([even.top.balance, even.bottom.balance]).toEqual(["", ""]);
+    expect(even.top.pieces).toEqual(["q"]);
+    expect(even.bottom.pieces).toEqual(["Q"]);
+  });
+
+  it("[FR-20.c] the strips are drawn from each server state: a takeback's state draws the earlier strips", () => {
+    const before = state({ material: { captured: { white: [], black: [] }, balance: { leader: null, pawns: 0 } } });
+    const after = state({ material });
+    expect(view(after).material).toEqual(materialView(material, "white"));
+    expect(view(before).material).toEqual({ top: { side: "black", pieces: [], balance: "" }, bottom: { side: "white", pieces: [], balance: "" } });
   });
 });
 

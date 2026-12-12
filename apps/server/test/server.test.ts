@@ -108,6 +108,15 @@ describe("health check and page", () => {
     expect(css.headers.get("content-type")).toMatch(/^text\/css/);
   });
 
+  it("[FR-20.a] the page has a material strip on each side of the board, one above it and one below it, drawn by app.js", async () => {
+    const { base } = await start();
+    const html = await (await fetch(`${base}/`)).text();
+    expect(html).toMatch(/id="material-top"[\s\S]*id="board"[\s\S]*id="material-bottom"/);
+    const js = await (await fetch(`${base}/app.js`)).text();
+    expect(js).toContain("materialView");
+    expect(js).toMatch(/material-top[\s\S]*material-bottom/);
+  });
+
   it("escapes the version in the page", async () => {
     const { base } = await start("<script>x</script>");
     const html = await (await fetch(`${base}/`)).text();

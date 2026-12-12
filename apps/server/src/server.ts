@@ -65,7 +65,11 @@ function page(version: string): string {
   <section id="game" hidden>
     <p id="info"></p>
     <div class="play">
-      <div id="board" role="grid" aria-label="Chess board"></div>
+      <div class="board-wrap">
+        <div id="material-top" class="material"></div>
+        <div id="board" role="grid" aria-label="Chess board"></div>
+        <div id="material-bottom" class="material"></div>
+      </div>
       <div class="side">
         <ol id="moves" aria-label="Moves"></ol>
         <div class="controls">
