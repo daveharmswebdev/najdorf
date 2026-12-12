@@ -5,8 +5,15 @@ services:
   - type: web
     name: najdorf
     runtime: node
-    plan: starter # always on; can attach a disk for saved games later (slice 4)
-    numInstances: 1
+    plan: starter # always on
+    numInstances: 1 # a service with a disk runs one instance
+    # Saved games (#24, IR-7): one SQLite file on a persistent disk, so games survive a redeploy
+    # (NFR-14.a). Approved by Dave 2026-12-12: 1 GB, about $0.25 a month. A disk means each deploy
+    # stops the old instance before the new one starts: a few seconds of "Reconnecting…".
+    disk:
+      name: najdorf-data
+      mountPath: /var/data
+      sizeGB: 1
     buildCommand: pnpm install --frozen-lockfile
     startCommand: pnpm --filter @najdorf/server start
     healthCheckPath: /api/health
@@ -28,4 +35,7 @@ services:
       # ENGINE_IDLE_MS (default 120000) can also be set here: an engine is closed after that long without a bot move.
       - key: MAX_ENGINES
         value: "3"
+      # Where the games database lives: the disk above (apps/server/src/runtime.ts).
+      - key: DATA_DIR
+        value: /var/data
       # Secrets: set in the Render dashboard, never in this file (NFR-12). None needed yet.
