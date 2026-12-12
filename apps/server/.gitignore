@@ -1,0 +1,2 @@
+# The SQLite file of saved games when DATA_DIR is not set (pnpm start runs here, so ./data).
+data/

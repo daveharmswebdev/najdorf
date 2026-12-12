@@ -6,13 +6,15 @@ export interface GameView {
   fen: string;
   moves: string[];
   turn: "white" | "black";
-  status: "playing" | "checkmate" | "stalemate" | "draw";
+  status: "playing" | "checkmate" | "stalemate" | "draw" | "abandoned";
   result: "1-0" | "0-1" | "1/2-1/2" | null;
   lastMove: { from: string; to: string } | null;
   material: {
     captured: { white: PieceLetter[]; black: PieceLetter[] };
     balance: { leader: "white" | "black" | null; pawns: number };
   };
+  messages?: { ply: number; kind: "tutor" | "chat"; text: string }[];
+  comments?: { ply: number; text: string }[];
 }
 export type PieceLetter = "p" | "n" | "b" | "r" | "q";
 /** One side's material strip: the captured pieces as FEN letters (in the captured pieces' colour), and "+N" or "". */
@@ -35,7 +37,27 @@ export type FetchLike = (path: string, init?: { method?: string; headers?: Recor
 export function piecesFrom(fen: string): Record<string, string>;
 export function moveRows(moves: string[]): string[];
 export function materialView(material: GameView["material"], color: "white" | "black"): MaterialView;
-export function view(state: GameView): { squares: SquareView[]; moveRows: string[]; message: string; material: MaterialView };
+export function view(state: GameView): {
+  squares: SquareView[];
+  moveRows: string[];
+  message: string;
+  material: MaterialView;
+  commentRows: string[];
+};
+export function commentRows(moves: string[], comments: { ply: number; text: string }[]): string[];
+export const RECONNECTING: string;
+export function gameIdFromLocation(pathname: string, search: string): string | null;
+export type Outcome = "ok" | "unreachable" | "missing" | "refused";
+export function classify(outcome: Response | Error | unknown): Outcome;
+export type LoadResult = { outcome: "ok"; state: GameView } | { outcome: "missing" } | { outcome: "refused"; error: string };
+export function loadGame(options: {
+  fetchFn: FetchLike;
+  id: string;
+  sleep?: (ms: number) => Promise<void>;
+  onReconnecting?: (message: string) => void;
+  firstDelay?: number;
+  maxDelay?: number;
+}): Promise<LoadResult>;
 export function isPromotion(pieces: Record<string, string>, from: string, to: string): boolean;
 export function api(fetchFn: FetchLike, method: string, path: string, body?: unknown): Promise<GameView>;
 export function submit(
@@ -44,4 +66,4 @@ export function submit(
   path: string,
   body: unknown,
   gameId: string,
-): Promise<{ state: GameView | null; error: string | null }>;
+): Promise<{ state: GameView | null; error: string | null; unreachable: boolean }>;

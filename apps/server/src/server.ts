@@ -1,9 +1,10 @@
 // The server (#6): the game page, its script and styles, the game API, and Render's health check.
-// GET /api/health stays exactly as it was: Render polls it.
+// GET /api/health stays exactly as it was: Render polls it. A game's address is /games/<id> (NFR-14.d);
+// /games lists the saved games (FR-5.c).
 import { readFileSync } from "node:fs";
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createEngine } from "@najdorf/engine";
-import { createGames, DEFAULT_STRENGTH, GameError, type Games, isApproximate, STRENGTHS } from "./games.ts";
+import { createGames, DEFAULT_STRENGTH, GameError, type Games, isApproximate, type SavedGame, STRENGTHS } from "./games.ts";
 import { type Board, loadBoard, renderBoard } from "./promises.ts";
 
 export interface ServerOptions {
@@ -72,6 +73,7 @@ function page(version: string): string {
       </div>
       <div class="side">
         <ol id="moves" aria-label="Moves"></ol>
+        <ol id="comments" aria-label="Comments" hidden></ol>
         <div class="controls">
           <button type="button" id="takeback">Takeback</button>
           <button type="button" id="new-game">New game</button>
@@ -89,12 +91,57 @@ function page(version: string): string {
   </section>
   <p id="message" role="status"></p>
 </main>
-<footer>Version ${escape(version)} · <a href="/promises">Promises</a></footer>
+<footer>Version ${escape(version)} · <a href="/games">Saved games</a> · <a href="/promises">Promises</a></footer>
 <script type="module" src="/app.js"></script>
 </body>
 </html>
 `;
 }
+
+const STATUS_LABEL: Record<SavedGame["status"], string> = {
+  checkmate: "Checkmate",
+  stalemate: "Stalemate",
+  draw: "Draw",
+  abandoned: "Abandoned",
+};
+
+/** The saved games (FR-5.c): finished and abandoned, newest first, each a link to its address. */
+function savedPage(version: string, saved: SavedGame[]): string {
+  const rows = saved.map((g) => {
+    const strength = isApproximate(g.strength) ? `${g.strength} (approximate)` : String(g.strength);
+    const result = g.status === "abandoned" ? "Abandoned" : `${STATUS_LABEL[g.status]}, ${g.result}`;
+    return `<tr class="saved"><td>${new Date(g.endedAt).toISOString().slice(0, 10)}</td><td>${g.color === "white" ? "White" : "Black"}</td><td>${escape(strength)}</td><td>${escape(result)}</td><td><a href="/games/${encodeURIComponent(g.id)}">Open</a></td></tr>`;
+  });
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saved games · Najdorf</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<main>
+  <h1>Saved games</h1>
+  ${
+    rows.length === 0
+      ? `<p>No saved games yet. A game is saved when it ends, or when you leave it to start another.</p>`
+      : `<table class="saved-games">
+    <thead><tr><th>Date</th><th>You played</th><th>Bot strength</th><th>Result</th><th></th></tr></thead>
+    <tbody>
+    ${rows.join("\n    ")}
+    </tbody>
+  </table>`
+  }
+  <p><a href="/">Play</a></p>
+</main>
+<footer>Version ${escape(version)} · <a href="/promises">Promises</a></footer>
+</body>
+</html>
+`;
+}
+
+const GAME_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** Request bodies are small JSON objects: at most this many bytes. */
 const MAX_BODY = 4096;
@@ -131,6 +178,9 @@ const text = (res: ServerResponse, status: number, body: string, headers: Record
 
 type Route = { methods: string[]; handle: (req: IncomingMessage, res: ServerResponse, id: string) => Promise<void> | void };
 
+const sendHtml = (res: ServerResponse, body: string): void =>
+  void res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }).end(body);
+
 export function createServer({ version, games = createGames({ createEngine: () => createEngine() }), promises }: ServerOptions): Server {
   const html = page(version);
   // Built once: the deployed files don't change while the server runs.
@@ -142,15 +192,25 @@ export function createServer({ version, games = createGames({ createEngine: () =
     console.error(`The promise board could not be built: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  function route(path: string): Route | null {
+  function route(path: string, search: URLSearchParams): Route | null {
     if (path === "/api/health") {
       return { methods: ["GET", "HEAD"], handle: (_q, res) => json(res, 200, { ok: true, version }) };
     }
     if (path === "/") {
-      return {
-        methods: ["GET", "HEAD"],
-        handle: (_q, res) => void res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(html),
-      };
+      // An old address, /?game=<id>, now lives at /games/<id>.
+      const old = search.get("game");
+      if (old !== null && GAME_ID.test(old)) {
+        return { methods: ["GET", "HEAD"], handle: (_q, res) => void res.writeHead(302, { location: `/games/${old}` }).end() };
+      }
+      return { methods: ["GET", "HEAD"], handle: (_q, res) => sendHtml(res, html) };
+    }
+    if (path === "/games") {
+      return { methods: ["GET", "HEAD"], handle: (_q, res) => sendHtml(res, savedPage(version, games.saved())) };
+    }
+    const at = /^\/games\/([^/]+)$/.exec(path);
+    if (at) {
+      // The game page, which opens the game in its address (NFR-14.d); app.js says if it doesn't exist.
+      return GAME_ID.test(at[1]!) ? { methods: ["GET", "HEAD"], handle: (_q, res) => sendHtml(res, html) } : null;
     }
     if (path === "/promises") {
       return {
@@ -174,19 +234,30 @@ export function createServer({ version, games = createGames({ createEngine: () =
         },
       };
     }
-    const m = /^\/api\/games\/([A-Za-z0-9_-]{1,64})(\/moves|\/takeback)?$/.exec(path);
+    const m = /^\/api\/games\/([A-Za-z0-9_-]{1,64})(\/moves|\/takeback|\/abandon|\/pgn)?$/.exec(path);
     if (!m) return null;
     const action = m[2];
     if (!action) return { methods: ["GET", "HEAD"], handle: async (_q, res, id) => json(res, 200, await games.get(id)) };
     if (action === "/moves") {
       return { methods: ["POST"], handle: async (req, res, id) => json(res, 200, await games.move(id, await readJson(req))) };
     }
+    if (action === "/abandon") {
+      return { methods: ["POST"], handle: async (_q, res, id) => json(res, 200, await games.abandon(id)) };
+    }
+    if (action === "/pgn") {
+      return {
+        methods: ["GET", "HEAD"],
+        handle: async (_q, res, id) =>
+          text(res, 200, await games.pgn(id), { "content-disposition": `inline; filename="najdorf-${id}.pgn"`, "cache-control": "no-store" }),
+      };
+    }
     return { methods: ["POST"], handle: async (_q, res, id) => json(res, 200, await games.takeback(id)) };
   }
 
   return createHttpServer((req, res) => {
-    const path = new URL(req.url ?? "/", "http://localhost").pathname;
-    const r = route(path);
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const path = url.pathname;
+    const r = route(path, url.searchParams);
     if (!r) {
       if (path.startsWith("/api/")) json(res, 404, { error: "Not found." });
       else text(res, 404, "Not found\n");

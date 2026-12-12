@@ -334,10 +334,13 @@ describe("the started app serves the board for the deployed commit", () => {
   async function startApp(env: Record<string, string>, extra: Partial<StartDeps> = {}) {
     const proc = Object.assign(new EventEmitter(), { exit: (_code: number) => undefined });
     const logs: string[] = [];
-    const app = await start({ PORT: "0", HOST: "127.0.0.1", ...env }, { createEngine: new FakeEngines().factory, proc, log: (l) => logs.push(l), ...extra });
+    const dataDir = mkdtempSync(join(tmpdir(), "najdorf-promises-"));
+    const app = await start({ PORT: "0", HOST: "127.0.0.1", DATA_DIR: dataDir, ...env }, { createEngine: new FakeEngines().factory, proc, log: (l) => logs.push(l), ...extra });
     cleanup = async () => {
       await app.games.closeAll();
       await new Promise<void>((resolve) => app.server.close(() => resolve()));
+      app.store.close();
+      rmSync(dataDir, { recursive: true, force: true });
     };
     return { base: `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`, logs };
   }
