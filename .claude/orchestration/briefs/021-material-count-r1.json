@@ -1,0 +1,36 @@
+{
+  "brief_id": "021-material-count-r1",
+  "agent": "app-agent",
+  "issue": 20,
+  "base_sha": "ad5b57b",
+  "scratch_dir": "/private/tmp/claude-501/s/419977112196/scratchpad/021-material-count-r1",
+  "objective": "Issue #20, slice 3 (material count): during a game the page shows, next to each side, the pieces that side has captured, and the material balance as '+N' for the side that is ahead, updating after every move and every takeback, computed from the pieces alone. Build: (A) a pure function in apps/server/src (e.g. material.ts) that, from a chess.js game (or its verbose history plus the current position), returns { captured: { white: PieceLetter[], black: PieceLetter[] }, balance: { leader: 'white'|'black'|null, pawns: number } }. captured.white = the black pieces White has taken, from the verbose history's `captured` field (this handles en passant and captures of promoted pieces correctly), ordered by value then by order taken; captured.black likewise. Balance = (sum of White's material on the board) - (Black's), with pawn 1, knight 3, bishop 3, rook 5, queen 9, king 0, so promotions count correctly; leader is the side with the positive difference, null when equal (shown as nothing or '=' at your choice, but never '+0'). No engine call anywhere in this path. (B) GameState (games.ts) gains a `material` field with that value, so every API response (create, get, move, takeback) carries it; nothing else in GameState changes. (C) the page: public/board.js gets a pure render helper that turns GameView.material plus the player's colour into what each side shows (captured piece symbols and, for the leader only, '+N'), and app.js draws it in two strips, one above the board (the opponent's side, for the orientation already used) and one below (the player's side), redrawn from every server state like the board and move list. Keep the existing look; minimal CSS.",
+  "criteria": [
+    "FR-20.a",
+    "FR-20.b",
+    "FR-20.c",
+    "FR-20.d"
+  ],
+  "contract": "Premises checked by the coordinator at base ad5b57b (main, after PR #19): pnpm test 303 passed, pnpm typecheck clean. apps/server/src/games.ts and apps/server/public/board.js are contract files (verbatim in this brief): GameState is built in state(game) from game.chess (chess.js 1.4.0); chess.history({ verbose: true }) gives Move objects with color ('w'|'b'), piece, captured?, promotion?, flags; takeback undoes moves on the same chess instance, so state() after a takeback reflects the undone position. The page always redraws from the server state returned by the API (FR-4.a work); apps/server/test/client.test.ts tests board.js's pure functions with a stub fetch and a GameView fixture (add `material` to its fixture). The page is oriented to the player's colour: the player's side is at the bottom. FR-20.a 'next to that side' means: the pieces White captured appear on White's side of the board (bottom when the player is White, top when Black), and likewise for Black. Tests: prove FR-20.a and FR-20.c through the game API with the fake engine (apps/server/test/fake-engine.ts), so the bot's replies are scripted; prove the rendering placement through board.js's pure helper for both orientations. FR-20.d: prove that material is computed without the engine: e.g. a test that builds material for a position whose engine evaluation would disagree with the piece count (a fake engine that throws on any call other than bestMove, or a direct call to the pure function with no engine at all), and that games.ts's material path never calls the engine (spy on the fake engine). Real criterion IDs only in test titles; fixture data needs none.",
+  "contract_files": [
+    "apps/server/src/games.ts",
+    "apps/server/public/board.js"
+  ],
+  "scope": [
+    "apps/**"
+  ],
+  "negative": [
+    "Do not edit files outside scope, docs, config, .github, root files or the lockfile.",
+    "No new dependencies.",
+    "Do not edit packages/**, .claude/**, requirements/**, render.yaml, root package.json, pnpm-lock.yaml or .github. If you need any of those changed, return failure out-of-scope-required naming the change.",
+    "No engine evaluation (no engine call, no evaluation API) anywhere in the material path."
+  ],
+  "rubric": [
+    "Tests first (red then green), each named with its [criterion ID], each failing if its criterion broke: [FR-20.a] after a capture through the API, the capturer's captured list holds the taken piece, and the render helper puts it on that side's strip for a White player and for a Black player; [FR-20.b] balances for hand-built positions: equal material shows no '+', a knight up shows '+3' for that side only, a queen for a rook shows '+4', a promotion counts as the new piece, en passant counts a pawn; [FR-20.c] after a move, after the bot's reply and after a takeback, the API's material equals what the position implies (takeback restores the earlier captured lists and balance exactly); [FR-20.d] the balance comes from the pieces alone: the engine is never asked for it.",
+    "pnpm test and pnpm typecheck clean from the repo root.",
+    "files_changed lists every file changed in ad5b57b..your head. Commit message names the criteria and #20.",
+    "In the return, for each evidence test, say in one line which breakage it would catch."
+  ],
+  "concurrency": "No other spoke runs in parallel.",
+  "round": 1
+}

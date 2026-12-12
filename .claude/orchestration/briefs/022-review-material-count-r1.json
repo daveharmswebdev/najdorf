@@ -1,0 +1,25 @@
+{
+  "brief_id": "022-review-material-count-r1",
+  "agent": "reviewer",
+  "issue": 20,
+  "base_sha": "9f60cf0",
+  "scratch_dir": "/private/tmp/claude-501/s/419977112196/scratchpad/022-review-material-count-r1",
+  "objective": "Review the commit range ad5b57b..9f60cf0 (branch worktree-agent-a47341bca8d9e01da) produced by app-agent for brief 021-material-count-r1 (issue #20, slice 3: captured pieces and the material balance beside the board). Return findings (blocking/major/minor, file:line, evidence) on: correctness of apps/server/src/material.ts (captures from history incl. en passant and promotion-captures, balance from the board, ordering), games.ts (material in every state incl. after takeback and game end), public/board.js materialView (which side's strip is top/bottom for each player colour, piece colour of captured glyphs, '+N' only for the leader, never '+0'), app.js drawing (glyphs, aria-label, redraw on every state), server.ts page markup; whether each test tagged [FR-20.a], [FR-20.b], [FR-20.c], [FR-20.d] really proves its criterion (would fail if the promise broke); criteria nothing covers; contract violations (files outside apps/**, new dependencies, any engine call in the material path). Done means each criterion has a verdict: proven, weakly proven, or not proven.",
+  "criteria": [
+    "FR-20.a",
+    "FR-20.b",
+    "FR-20.c",
+    "FR-20.d"
+  ],
+  "contract": "The implementation brief is .claude/orchestration/briefs/021-material-count-r1.json at the main repo root. The spoke worktree is .claude/worktrees/agent-a47341bca8d9e01da; read files there or with git show 9f60cf0:<path>. Coordinator measurements at 9f60cf0: pnpm test 319 passed, typecheck clean. Accepted by the coordinator, do not report: a game created from a FEN (test-only path) can show captures and balance that disagree; app.js DOM drawing has no DOM test (placement is proven through board.js's pure materialView); styling.",
+  "scope": [],
+  "negative": [
+    "Read-only: do not edit, commit, or run anything that writes to the repo."
+  ],
+  "rubric": [
+    "Every finding has file:line and evidence (a quote or a command output); no speculation.",
+    "Each of the four criteria gets a verdict on its tagged tests."
+  ],
+  "concurrency": "None: nothing else is in flight.",
+  "round": 1
+}
