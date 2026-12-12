@@ -54,7 +54,7 @@
         "required": ["code", "label"],
         "properties": {
           "code": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$" },
-          "label": { "type": "string", "minLength": 1 }
+          "label": { "type": "string", "minLength": 1, "pattern": "\\S" }
         }
       }
     },
@@ -115,9 +115,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "group": { "type": "string", "minLength": 1 },
-        "label": { "type": "string", "minLength": 1 },
-        "excluded": { "type": "string", "minLength": 1 },
+        "group": { "type": "string", "minLength": 1, "pattern": "\\S" },
+        "label": { "type": "string", "minLength": 1, "pattern": "\\S" },
+        "excluded": { "type": "string", "minLength": 1, "pattern": "\\S" },
         "text_sha": { "type": "string", "pattern": "^[0-9a-f]{8}$" }
       },
       "oneOf": [
