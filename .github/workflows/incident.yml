@@ -1,0 +1,39 @@
+name: Incident
+
+# NFR-16.b: every production incident issue carries four plain sections. The template lives in
+# .github/ISSUE_TEMPLATE/incident.md; this runs the same check the tests exercise.
+on:
+  issues:
+    types: [opened, edited, labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: incident-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  incident:
+    name: Incident write-up has its four sections
+    if: contains(github.event.issue.labels.*.name, 'incident')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Four sections (NFR-16.b)
+        id: check
+        shell: bash
+        run: |
+          set -o pipefail
+          node --no-warnings scripts/checks/incident.ts "$GITHUB_EVENT_PATH" | tee "$RUNNER_TEMP/incident.txt"
+      - name: Say on the issue what to fix
+        if: failure() && steps.check.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/incident.txt"
