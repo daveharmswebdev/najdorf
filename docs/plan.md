@@ -291,6 +291,6 @@ Infrastructure requirements (IR) have no criteria (D6); they come in with the sl
 
 **What "deployed" means (D12).** A slice is deployed when Dave can browse to a URL and see evidence of it in the app, the dashboard or the wiki, and could share that URL. Slice 1 therefore ends at a public URL, which needs a Render web service for this repo (the old app's service stays on the old repo until phase 5); creating it is outward-facing, so Dave approves it first.
 
-**Slice 0 is the one exception (proposed 2026-12-12).** It proves promises about the process, and nothing it builds can be browsed as the app, dashboard or wiki yet. Its evidence is public on GitHub instead: the issue, the PR with its client note, and CI. Slice 1 may start once slice 0 is merged with CI green.
+**Slice 0 is the one exception (approved by Dave 2026-12-12).** It proves promises about the process, and nothing it builds can be browsed as the app, dashboard or wiki yet. Its evidence is public on GitHub instead: the issue, the PR with its client note, and CI. Slice 1 may start once slice 0 is merged with CI green.
 
 **NFR-16.b moved to slice 1 (2026-12-12).** "Every production incident gets a write-up" cannot be proven before there is a production site; in slice 0 a template test would have marked it proven with nothing live.
