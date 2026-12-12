@@ -1,0 +1,7 @@
+#!/bin/sh
+# Refuse a commit that adds a secret (issue #3). Installed by `pnpm install` (the root `prepare`
+# script sets core.hooksPath). CI still runs the full scan, because a hook can be skipped.
+node --no-warnings scripts/checks/secrets.ts --staged || {
+  echo "Commit refused: remove the secret listed above and read it from an environment variable instead." >&2
+  exit 1
+}
