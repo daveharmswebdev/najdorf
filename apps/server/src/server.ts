@@ -49,7 +49,7 @@ function page(version: string): string {
 <body>
 <main>
   <h1>Najdorf</h1>
-  <form id="start" hidden>
+  <form id="start" class="panel" hidden>
     <fieldset>
       <legend>Play the bot as</legend>
       <label><input type="radio" name="color" value="white" checked> White</label>
@@ -71,7 +71,7 @@ function page(version: string): string {
         <div id="board" role="grid" aria-label="Chess board"></div>
         <div id="material-bottom" class="material"></div>
       </div>
-      <div class="side">
+      <div class="side panel">
         <ol id="moves" aria-label="Moves"></ol>
         <ol id="comments" aria-label="Comments" hidden></ol>
         <div class="controls">
@@ -126,12 +126,12 @@ function savedPage(version: string, saved: SavedGame[]): string {
   ${
     rows.length === 0
       ? `<p>No saved games yet. A game is saved when it ends, or when you leave it to start another.</p>`
-      : `<table class="saved-games">
+      : `<div class="table-wrap panel"><table class="saved-games">
     <thead><tr><th>Date</th><th>You played</th><th>Bot strength</th><th>Result</th><th></th></tr></thead>
     <tbody>
     ${rows.join("\n    ")}
     </tbody>
-  </table>`
+  </table></div>`
   }
   <p><a href="/">Play</a></p>
 </main>
