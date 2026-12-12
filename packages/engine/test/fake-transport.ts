@@ -17,6 +17,11 @@ export class FakeTransport implements Transport {
   overlapped = false;
   /** When true, the fake ignores `quit` and only exits when killed. */
   ignoreQuit = false;
+  /** When true, `go` gets no answer: the search stalls. */
+  stallSearch = false;
+  /** With stallSearch, answer `stop` with the scripted bestmove. */
+  answerStop = false;
+  private stalled: FakeSearch | null = null;
   private searching = false;
   private readonly searches: FakeSearch[];
   private readonly lineListeners: ((line: string) => void)[] = [];
@@ -35,9 +40,21 @@ export class FakeTransport implements Transport {
       if (this.searching) this.overlapped = true;
       this.searching = true;
       const search = this.searches.length > 1 ? this.searches.shift()! : this.searches[0]!;
+      if (this.stallSearch) {
+        this.stalled = search;
+        return;
+      }
       this.emit([...(search.info ?? []), `bestmove ${search.bestmove}`], () => {
         this.searching = false;
       });
+    } else if (line === "stop") {
+      if (this.stalled && this.answerStop) {
+        const search = this.stalled;
+        this.stalled = null;
+        this.emit([`bestmove ${search.bestmove}`], () => {
+          this.searching = false;
+        });
+      }
     } else if (line === "quit" && !this.ignoreQuit) this.exit(0);
   }
 

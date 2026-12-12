@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { MAX_STRENGTH, MIN_STRENGTH, STRENGTH_STEP, UCI_ELO_FLOOR, type Engine } from "../src/index.ts";
 import { createEngineOnTransport, resolveEngineCommand } from "../src/engine.ts";
 import { pickProbabilities } from "../src/weakening.ts";
+import { parseCandidate } from "../src/uci.ts";
 import { FakeTransport, type FakeSearch } from "./fake-transport.ts";
 import { CHECKMATE, START } from "./positions.ts";
 
@@ -56,7 +57,7 @@ describe("strength settings sent to the engine", () => {
     }
   });
 
-  it("[FR-3.b] at 1300 and below no UCI_Elo is set and UCI_LimitStrength is false", async () => {
+  it("at 1300 and below no UCI_Elo is set and UCI_LimitStrength is false", async () => {
     const { engine, fake } = await fakeEngine([START_CANDIDATES]);
     for (let strength = 500, n = 0; strength <= 1300; strength += 100, n++) {
       await engine.bestMove(START, strength);
@@ -67,7 +68,7 @@ describe("strength settings sent to the engine", () => {
     }
   });
 
-  it("[FR-3.b] switching from a limited strength to below 1320 turns UCI_LimitStrength off again", async () => {
+  it("switching from a limited strength to below 1320 turns UCI_LimitStrength off again", async () => {
     const { engine, fake } = await fakeEngine([START_CANDIDATES]);
     await engine.bestMove(START, 1800);
     await engine.bestMove(START, 900);
@@ -86,7 +87,7 @@ describe("strength settings sent to the engine", () => {
 });
 
 describe("move checking", () => {
-  it("[FR-3.c] rejects an illegal bestmove from the engine at a UCI_Elo strength", async () => {
+  it("rejects an illegal bestmove from the engine at a UCI_Elo strength", async () => {
     const { engine } = await fakeEngine([{ bestmove: "e2e5" }]);
     await expect(engine.bestMove(START, 1800)).rejects.toThrow(/not legal/);
   });
@@ -120,7 +121,7 @@ describe("move checking", () => {
     }
   });
 
-  it("[FR-3.c] one seed gives the same moves on two runs (fake engine)", async () => {
+  it("one seed gives the same moves on two runs (fake engine)", async () => {
     const run = async () => {
       const { engine } = await fakeEngine([START_CANDIDATES], 1234);
       const out: string[] = [];
@@ -153,6 +154,56 @@ describe("move checking", () => {
   it("rejects bestmove (none)", async () => {
     const { engine } = await fakeEngine([{ bestmove: "(none)" }]);
     await expect(engine.bestMove(START, 1500)).rejects.toThrow();
+  });
+});
+
+describe("bound info lines", () => {
+  it("[FR-3.c] a lowerbound or upperbound info line never becomes a candidate", async () => {
+    expect(parseCandidate("info depth 8 seldepth 9 multipv 2 score cp 20 lowerbound nodes 900 pv a2a3 e7e5")).toBeNull();
+    expect(parseCandidate("info depth 8 multipv 3 score cp -40 upperbound nodes 900 pv h2h4")).toBeNull();
+    expect(parseCandidate("info depth 8 multipv 2 score cp 20 nodes 900 pv d2d4 d7d5")).toEqual({ rank: 2, move: "d2d4" });
+
+    // Through the Engine: the bound lines come last for ranks 1 and 2, so if they were taken as
+    // candidates they would replace e2e4 and d2d4. a2a3 and h2h4 are legal, so only the bound
+    // rule keeps them out.
+    const { engine } = await fakeEngine([
+      {
+        info: [
+          "info depth 8 multipv 1 score cp 30 nodes 100 pv e2e4 e7e5",
+          "info depth 8 multipv 2 score cp 25 nodes 100 pv d2d4 d7d5",
+          "info depth 9 multipv 2 score cp 10 upperbound nodes 200 pv a2a3",
+          "info depth 9 multipv 1 score cp 40 lowerbound nodes 200 pv h2h4",
+        ],
+        bestmove: "e2e4",
+      },
+    ]);
+    const seen = new Set<string>();
+    for (let i = 0; i < 40; i++) seen.add((await engine.bestMove(START, 500)).uci);
+    expect([...seen].sort()).toEqual(["d2d4", "e2e4"]);
+  });
+});
+
+describe("search deadline", () => {
+  it("sends stop when a search overruns and rejects within movetime + 2 s if no bestmove comes", async () => {
+    const fake = new FakeTransport([{ bestmove: "e2e4" }]);
+    fake.stallSearch = true;
+    const engine = await createEngineOnTransport(fake, { seed: 1, movetimeMs: 100 });
+    open.push(engine);
+    const started = performance.now();
+    await expect(engine.bestMove(START, 1800)).rejects.toThrow(/in time/);
+    const elapsed = performance.now() - started;
+    expect(fake.sent).toContain("stop");
+    expect(elapsed).toBeLessThan(100 + 2000);
+  });
+
+  it("uses the bestmove the engine gives in answer to stop", async () => {
+    const fake = new FakeTransport([{ bestmove: "g1f3" }]);
+    fake.stallSearch = true;
+    fake.answerStop = true;
+    const engine = await createEngineOnTransport(fake, { seed: 1, movetimeMs: 100 });
+    open.push(engine);
+    await expect(engine.bestMove(START, 1800)).resolves.toEqual({ uci: "g1f3", san: "Nf3" });
+    expect(fake.sent).toContain("stop");
   });
 });
 

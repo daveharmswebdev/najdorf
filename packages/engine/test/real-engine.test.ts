@@ -16,20 +16,27 @@ afterAll(async () => {
   await Promise.all(open.splice(0).map((e) => e.close()));
 });
 
+type Tapped = Transport & { received: string[]; sent: string[] };
+
 /** Wraps a transport and keeps every line the engine printed, so a test can read the engine's own output. */
-function tap(inner: Transport): Transport & { received: string[] } {
+function tap(inner: Transport): Tapped {
   const received: string[] = [];
+  const sent: string[] = [];
   inner.onLine((line) => received.push(line));
   return {
     received,
-    send: (line) => inner.send(line),
+    sent,
+    send: (line) => {
+      sent.push(line);
+      inner.send(line);
+    },
     onLine: (l) => inner.onLine(l),
     onExit: (l) => inner.onExit(l),
     kill: () => inner.kill(),
   };
 }
 
-async function tappedEngine(seed: number): Promise<{ engine: Engine; t: Transport & { received: string[] } }> {
+async function tappedEngine(seed: number): Promise<{ engine: Engine; t: Tapped }> {
   const { command, args } = resolveEngineCommand({}, env);
   const t = tap(spawnTransport(command, args));
   const engine = await createEngineOnTransport(t, { seed });
@@ -52,14 +59,30 @@ function isLegal(fen: string, uci: string): boolean {
 }
 
 describe("real WASM Stockfish", () => {
-  it("[FR-3.b] an 1800 search returns a legal move", async () => {
-    const engine = await createEngine({ seed: 1 });
-    open.push(engine);
+  it("[FR-3.b] at 1800 the real engine is sent UCI_LimitStrength true and UCI_Elo 1800 before go, within its UCI_Elo range, and returns a legal move", async () => {
+    const { engine, t } = await tappedEngine(1);
+    // The engine's own `uci` output declares UCI_Elo; 1320..2500 must be inside its range.
+    const option = t.received.find((l) => /^option name UCI_Elo type spin /.test(l));
+    expect(option, "engine offers UCI_Elo").toBeDefined();
+    const min = Number(/\bmin (-?\d+)/.exec(option!)?.[1]);
+    const max = Number(/\bmax (-?\d+)/.exec(option!)?.[1]);
+    expect(min).toBeLessThanOrEqual(1320);
+    expect(max).toBeGreaterThanOrEqual(2500);
+
     for (const fen of Object.values(POSITIONS)) {
+      const sentBefore = t.sent.length;
       const move = await engine.bestMove(fen, 1800);
+      const sent = t.sent.slice(sentBefore);
+      const go = sent.findIndex((l) => l.startsWith("go "));
+      expect(go).toBeGreaterThan(0);
+      const limit = sent.lastIndexOf("setoption name UCI_LimitStrength value true");
+      const elo = sent.lastIndexOf("setoption name UCI_Elo value 1800");
+      expect(limit).toBeGreaterThanOrEqual(0);
+      expect(limit).toBeLessThan(go);
+      expect(elo).toBeGreaterThanOrEqual(0);
+      expect(elo).toBeLessThan(go);
+      expect(sent.slice(0, go)).not.toContain("setoption name UCI_LimitStrength value false");
       expect(isLegal(fen, move.uci)).toBe(true);
-      const san = new Chess(fen).moves({ verbose: true }).find((m) => m.lan === move.uci)?.san;
-      expect(move.san).toBe(san);
     }
   }, 30_000);
 
@@ -78,7 +101,7 @@ describe("real WASM Stockfish", () => {
     }
   }, 120_000);
 
-  it("[FR-3.c] one seed gives the same moves on two runs against the real engine", async () => {
+  it("one seed gives the same moves on two runs against the real engine", async () => {
     const run = async () => {
       const { engine } = await tappedEngine(99);
       const out: string[] = [];

@@ -35,7 +35,10 @@ export const DEFAULT_MOVETIME_MS = 500;
  */
 export const WEAK_SEARCH_DEPTH = 8;
 const HANDSHAKE_TIMEOUT_MS = 15_000;
-const SEARCH_GRACE_MS = 10_000;
+/** A search that has not answered by movetime + SEARCH_GRACE_MS is sent `stop`… */
+const SEARCH_GRACE_MS = 1_300;
+/** …and rejects if no bestmove follows within STOP_GRACE_MS: movetime + 1.8 s in all, under movetime + 2 s. */
+const STOP_GRACE_MS = 500;
 const QUIT_GRACE_MS = 1_000;
 
 /** Which process to run: a native binary when a path is given or STOCKFISH_PATH is set, else node + the WASM build. */
@@ -90,12 +93,17 @@ class UciSession {
     this.transport.send(line);
   }
 
-  /** Send `command`, pass every line to `each`, resolve when `done` matches a line. */
+  /**
+   * Send `command`, pass every line to `each`, resolve when `done` matches a line. After
+   * `timeoutMs`, reject; or, when `stopGraceMs` is given, first send `stop` and wait that long
+   * for `done` before rejecting.
+   */
   request(
     command: string,
     done: (line: string) => boolean,
     timeoutMs: number,
     each?: (line: string) => void,
+    stopGraceMs?: number,
   ): Promise<void> {
     if (this.exited) return Promise.reject(new Error("Stockfish is not running"));
     return new Promise<void>((resolve, reject) => {
@@ -106,7 +114,12 @@ class UciSession {
         if (err) reject(err);
         else resolve();
       };
-      const timer = setTimeout(() => finish(new Error(`Stockfish did not answer "${command}" in time`)), timeoutMs);
+      const fail = (): void => finish(new Error(`Stockfish did not answer "${command}" in time`));
+      let timer = setTimeout(() => {
+        if (stopGraceMs === undefined) return fail();
+        this.transport.send("stop");
+        timer = setTimeout(fail, stopGraceMs);
+      }, timeoutMs);
       this.onLine = (line) => {
         each?.(line);
         if (done(line)) finish();
@@ -190,6 +203,7 @@ class StockfishEngine implements Engine {
         const c = parseCandidate(l);
         if (c) byRank.set(c.rank, c.move);
       },
+      STOP_GRACE_MS,
     );
     const bestmove = best as string | null;
     if (bestmove === null || bestmove === "(none)") throw new Error(`Stockfish returned no move for ${fen}`);
