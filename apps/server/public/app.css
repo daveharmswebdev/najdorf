@@ -1,0 +1,25 @@
+body { font: 16px/1.5 system-ui, sans-serif; margin: 0; color: #222; background: #fafafa; }
+main { max-width: 52rem; margin: 2rem auto; padding: 0 1.5rem; }
+h1 { font-size: 1.8rem; margin: 0 0 1rem; }
+form fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+form legend { font-weight: 600; margin-bottom: .25rem; }
+form label { margin-right: 1rem; }
+form select { margin-left: .5rem; font: inherit; }
+form button, .controls button, #promotion button { font: inherit; padding: .35rem .9rem; cursor: pointer; }
+.note { color: #666; font-size: .9rem; }
+.play { display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: flex-start; }
+#board { display: grid; grid-template-columns: repeat(8, 1fr); width: min(90vw, 30rem); aspect-ratio: 1; border: 2px solid #444; }
+.square { border: 0; padding: 0; margin: 0; font-size: min(8vw, 2.6rem); line-height: 1; cursor: pointer; color: #000; }
+.square.light { background: #eedab5; }
+.square.dark { background: #b48863; }
+.square.last { box-shadow: inset 0 0 0 100vmax rgba(255, 230, 0, .35); }
+.square.selected { outline: 3px solid #2b6cb0; outline-offset: -3px; }
+.side { min-width: 12rem; }
+#moves { margin: 0 0 1rem; padding-left: 2rem; max-height: 24rem; overflow-y: auto; font-variant-numeric: tabular-nums; }
+#moves li { white-space: pre; }
+.controls { display: flex; gap: .5rem; }
+#promotion { margin-top: 1rem; display: flex; gap: .5rem; align-items: center; }
+#promotion[hidden] { display: none; }
+#message { min-height: 1.5em; }
+#message.error { color: #b00020; }
+footer { max-width: 52rem; margin: 2rem auto; padding: 0 1.5rem; color: #666; font-size: .85rem; }

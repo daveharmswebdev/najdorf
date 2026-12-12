@@ -1,6 +1,6 @@
 # Render Blueprint for najdorf (#4; plan section 11, D12). Create it once from the Render dashboard
 # (New → Blueprint → this repository); after that, main deploys itself when CI passes.
-# Until slice 1, the service serves a placeholder page; slice 1 replaces it with the game.
+# The service serves the chess tutor: the game against the bot (slice 1) and its API.
 services:
   - type: web
     name: najdorf
@@ -24,4 +24,8 @@ services:
         value: "24" # D10
       - key: HOST
         value: 0.0.0.0
+      # Live Stockfish processes at most: each is ~130 MB, the Starter plan has 512 MB (#6).
+      # ENGINE_IDLE_MS (default 120000) can also be set here: an engine is closed after that long without a bot move.
+      - key: MAX_ENGINES
+        value: "3"
       # Secrets: set in the Render dashboard, never in this file (NFR-12). None needed yet.
