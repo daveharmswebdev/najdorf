@@ -1,0 +1,29 @@
+{
+  "brief_id": "015-incident-check-fixes-r2",
+  "agent": "checks-agent",
+  "issue": 10,
+  "base_sha": "b07ac88",
+  "scratch_dir": "/private/tmp/claude-501/s/197051151567/scratchpad/015-incident-check-fixes-r2",
+  "objective": "Round 2 of issue #10 on your own branch (worktree-agent-a9cf3d247208e087f, head b07ac88). The reviewer (brief 014) found no blocking defect; fix its four minor findings. (1) scripts/checks/incident.ts isContent: a setext heading (a text line followed by a line of only = or -) is a heading, not content, so a section holding only `TBD\\n---` or `TBD\\n===` is empty; a lone thematic break (`---`, `***`, `___`, optionally spaced) is not content either. Tests for each. (2) scripts/checks/test/incident.test.ts: add the missing case proving a fence of the other character does not close a block, e.g. \"~~~\\n```\\n\" + a complete write-up + \"\\n~~~\" fails as missing (it must fail if the `=== fence.char` check is removed). (3) .github/workflows/incident.yml: when incident-comment.ts exits non-zero, print its diagnostic before failing: `if ! plan=$(...); then echo \"$plan\"; exit 1; fi`. (4) scripts/checks/incident-comment.ts: when the check failed but the message is empty or blank, use a plain fallback line (e.g. \"The incident check could not run; see the workflow log.\") instead of posting a blank comment, with a test.",
+  "criteria": [],
+  "contract": "Reviewer verdicts at b07ac88: items 1 and 3 of issue #10 fixed; item 2 fixed for ATX headings only. Mutation results: removing fence detection, the heading-only rule, the marker lookup, the bot-author check or the fence-length check each fails a test; removing the fence-character check (close[1]![0] === fence.char) leaves all 20 incident tests green. Coordinator re-ran at b07ac88: pnpm test 247 passed, typecheck clean. Everything else stays as it is.",
+  "scope": [
+    "packages/requirements/**",
+    "scripts/checks/**",
+    "scripts/tsconfig.json",
+    ".github/workflows/ci.yml",
+    ".github/workflows/incident.yml",
+    ".github/ISSUE_TEMPLATE/**"
+  ],
+  "negative": [
+    "Do not edit files outside scope, docs, config, .github, root files or the lockfile.",
+    "No new dependencies."
+  ],
+  "rubric": [
+    "Tests first (red then green) for findings 1, 2 and 4; each new test fails when its fix is reverted.",
+    "pnpm test and pnpm typecheck clean from the repo root.",
+    "files_changed lists every file changed in b07ac88..your head. Commit message names #10."
+  ],
+  "concurrency": "app-agent is working on issue #6 in another worktree (apps/**); no overlap.",
+  "round": 2
+}

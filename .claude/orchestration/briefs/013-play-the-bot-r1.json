@@ -1,0 +1,43 @@
+{
+  "brief_id": "013-play-the-bot-r1",
+  "agent": "app-agent",
+  "issue": 6,
+  "base_sha": "20bd16c",
+  "scratch_dir": "/private/tmp/claude-501/s/197051151567/scratchpad/013-play-the-bot-r1",
+  "objective": "Issue #6, slice 1 part 2 of 3: replace the placeholder page with a playable game against the bot. When done, a person at the deployed URL can start a game as White or Black at a chosen strength and play a legal game against the engine, with takebacks. Build: (A) a game module in apps/server/src (pure, testable with an injected Engine): a game holds id, the player colour, strength, the chess.js position and the move list; creating a game as Black makes the bot play first; a player move is validated by chess.js and, if illegal, refused with the game unchanged; a legal move is applied and the bot replies through engine.bestMove(fen, strength) unless the game is over; takeback undoes the player last move and the bot reply after it (or just the player move if the bot has not replied), restoring position and move list. Games live in memory (storage arrives in slice 4). One Engine per active game (IR-3), created lazily, closed when the game ends or after 30 minutes idle; cap live engines (e.g. 20) and refuse a new game with a plain message beyond it. (B) a JSON API in server.ts: POST /api/games {color:\"white\"|\"black\", strength}, GET /api/games/:id, POST /api/games/:id/moves {from,to,promotion?} or {uci}, POST /api/games/:id/takeback; each returns the game state (id, color, strength, fen, moves as SAN in order, turn, status: playing|checkmate|stalemate|draw, and result) and 4xx with a plain one-line error for bad input. Keep GET /api/health exactly as it is (Render health check). (C) the page at GET /: plain HTML, CSS and a small vanilla ES-module script served by the server, no build step and no new dependencies: a start form (colour choice, strength picker 500..2500 step 100 with 1400 selected, ratings below 1320 labelled approximate), an 8x8 board drawn from the FEN with click-to-move (pick piece, pick square; promotion choice), oriented to the player colour, a move list, a Takeback button and a New game control, game-over message. The page always redraws from the server state returned by the API, so a refused move leaves the board as it was. The game id goes in the URL (?game=<id>) so reloading the page reopens the game. Keep the running version visible in a small footer. (D) NFR-13.a: `pnpm start` from the repo root (already wired, see contract) runs the app locally.",
+  "criteria": [
+    "FR-1.a",
+    "FR-1.b",
+    "FR-1.c",
+    "FR-3.d",
+    "FR-4.a",
+    "FR-4.b",
+    "FR-4.c",
+    "NFR-13.a"
+  ],
+  "contract": "Premises checked by the coordinator at base 20bd16c (run, not assumed): pnpm test 237 passed, pnpm typecheck clean. Commit 20bd16c already added to apps/server/package.json the dependencies \"@najdorf/engine\": \"workspace:*\" and \"chess.js\": \"1.4.0\", updated pnpm-lock.yaml, and added a root script \"start\": \"pnpm --filter @najdorf/server start\". From apps/server, import(\"@najdorf/engine\") resolves and exports MAX_STRENGTH, MIN_STRENGTH, STRENGTH_STEP, UCI_ELO_FLOOR, createEngine (plus types Engine, EngineOptions); import(\"chess.js\") resolves. Engine facts (packages/engine, proven by #7, do not change it): createEngine(options) starts one Stockfish process (npm WASM build, or STOCKFISH_PATH) and resolves when ready; engine.bestMove(fen, strength) resolves {uci, san} in under 2 s, throws RangeError for a strength outside 500..2500 step 100, rejects if the position has no legal moves; engine.close() quits the process. UCI_ELO_FLOOR is 1320: use it for the approximate label rather than a literal. render.yaml: startCommand `pnpm --filter @najdorf/server start`, healthCheckPath /api/health, Starter plan (512 MB), single instance; it does not need to change unless you find a reason, and if so say why in the return. The old app (read-only reference, never import from it or copy its dependencies) is at /Users/daveharms/personal-workspace/chess-tutor (apps/web, apps/server). Tests: Vitest picks up apps/*/test/**/*.test.ts. Use a fake Engine (implementing the Engine interface) for the API and game tests so they are fast and deterministic; keep at most one test that drives the real engine end to end, and make sure no stockfish process is left after the run. FR-1.c within slice 1: reopening means GET /api/games/:id (and the page with ?game=<id>) on the running server; storage across restarts is slice 4. FR-1.b and FR-3.d are about what the player sees: prove them against the page the server actually serves (parse the served HTML or the options the page script renders from data the server serves), not against a constant alone. NFR-13.a evidence: a test that spawns `pnpm start` from the repo root with PORT set to a free port, waits for GET /api/health to answer ok, then stops it (SIGTERM) cleanly. The existing placeholder test in apps/server/test/server.test.ts that expects \"being rebuilt\" should be replaced; keep the health-check test.",
+  "contract_files": [
+    "apps/server/src/server.ts",
+    "apps/server/src/main.ts",
+    "apps/server/package.json",
+    "packages/engine/src/index.ts",
+    "render.yaml"
+  ],
+  "scope": [
+    "apps/**",
+    "render.yaml"
+  ],
+  "negative": [
+    "Do not edit files outside scope, docs, config, .github, root files or the lockfile.",
+    "No new dependencies.",
+    "Do not edit packages/engine, root package.json, pnpm-lock.yaml, .github or anything outside apps/** and render.yaml. If you need any of those changed, return failure out-of-scope-required naming the change."
+  ],
+  "rubric": [
+    "Tests first (red then green), each named with its [criterion ID], and each must fail if its criterion broke: [FR-1.a] start as White (player moves first) and as Black (bot has already moved); [FR-1.b] served picker has exactly 500..2500 step 100 and 1400 selected; [FR-1.c] strength unchanged when the game is reopened through the API, including after moves; [FR-3.d] every rating below 1320 and none at or above it is marked approximate in the served picker; [FR-4.a] an illegal move returns 4xx and the fen and move list are unchanged; [FR-4.b] after several moves the move list has every move, player and bot, in order as SAN; [FR-4.c] takeback restores the exact earlier fen and move list; [NFR-13.a] `pnpm start` serves /api/health.",
+    "pnpm test and pnpm typecheck clean from the repo root.",
+    "files_changed lists every file changed in 20bd16c..your head. Commit message names the criteria and #6.",
+    "In the return, for each evidence test, say in one line which breakage it would catch."
+  ],
+  "concurrency": "One other spoke runs in parallel: checks-agent on issue #10 (scripts/checks/incident.ts, its tests, .github/workflows/incident.yml). No overlap with apps/**.",
+  "round": 1
+}

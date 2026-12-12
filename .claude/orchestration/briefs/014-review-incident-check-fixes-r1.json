@@ -1,0 +1,20 @@
+{
+  "brief_id": "014-review-incident-check-fixes-r1",
+  "agent": "reviewer",
+  "issue": 10,
+  "base_sha": "b07ac88",
+  "scratch_dir": "/private/tmp/claude-501/s/197051151567/scratchpad/014-review-incident-check-fixes-r1",
+  "objective": "Review the commit range 6df8a6d..b07ac88 (branch worktree-agent-a9cf3d247208e087f) produced by checks-agent for brief 012-incident-check-fixes-r1 (issue #10, a chore). Return findings (blocking/major/minor, file:line, evidence) on: correctness bugs in scripts/checks/incident.ts (fence detection and closing rules, comment stripping now done line by line, a section of only subheadings counting as empty), in scripts/checks/incident-comment.ts (the create/update/none plan, marker matching, only editing a comment authored by github-actions[bot]) and in the .github/workflows/incident.yml step (shell safety: issue text must never reach a shell command; gh api -F body=@file sends the body as a string; behaviour when the check step is skipped or errors); whether the tests would fail if each fix regressed; regressions in existing [NFR-16.b] cases; contract violations (files outside scope, new dependencies). Done means each of the three issue items has a verdict: fixed, partly fixed, or not fixed.",
+  "criteria": [],
+  "contract": "The implementation brief is .claude/orchestration/briefs/012-incident-check-fixes-r1.json at the main repo root. The spoke worktree is .claude/worktrees/agent-a9cf3d247208e087f; read files there or with git show b07ac88:<path>. Coordinator measurements at b07ac88: pnpm test 247 passed, typecheck clean. The workflow cannot be run locally; reason from gh CLI docs and the code. Message lines printed by incident.ts must not change for existing cases.",
+  "scope": [],
+  "negative": [
+    "Read-only: do not edit, commit, or run anything that writes to the repo."
+  ],
+  "rubric": [
+    "Every finding has file:line and evidence (a quote or a command output); no speculation.",
+    "Each of the three issue #10 items gets a verdict."
+  ],
+  "concurrency": "app-agent is working on issue #6 in another worktree (apps/**); irrelevant to this review.",
+  "round": 1
+}
