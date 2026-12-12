@@ -100,6 +100,21 @@ A client must be able to see, every day, what changed, whether the app is up, th
 <a id="functional"></a>
 ## Functional requirements
 
+<a id="FR-32"></a>
+### FR-32 · Promise board
+
+A public page on the live app lists every promise the client can see, in the client's own wording and grouped as the client sees them, and shows for each acceptance criterion whether it is proven by a test, signed off by a person, or not yet proven, with a link to the evidence and the version that is live. Every fact on the page is computed from the requirements file and the code at the deployed commit; none is typed by hand.
+
+- **Lifecycle:** proposed
+- **Sources:** [BR-6](#BR-6)
+- **Client wording:** “See every promise and whether it is proven” (Client dashboard)
+- **Acceptance criteria:**
+  - **FR-32.a** A public page on the live app, needing no login, lists every accepted requirement that has client wording, under its client group and label, with its accepted criteria. *(proposed)*
+  - **FR-32.b** Each accepted criterion is shown as proven when a test whose name carries its ID exists in the deployed code, as signed off (with who and when) when a person signed it off, and otherwise as not yet proven; nothing on the page is typed by hand. *(proposed)*
+  - **FR-32.c** Each proven criterion names the test that proves it and links to that test's file on GitHub at the deployed commit. *(proposed)*
+  - **FR-32.d** The page shows the commit it was built from, linked to GitHub, and the totals: proven, signed off and not yet proven, out of all accepted criteria. *(proposed)*
+- **History:** v1 2026-12-12 added, proposed
+
 <a id="fr-sparring-games"></a>
 ### Sparring games
 
@@ -932,7 +947,7 @@ Generated from each requirement's sources, followed all the way up: a requiremen
 | [BR-3](#BR-3) Claude + engine, exam prep | [FR-10](#FR-10), [FR-15](#FR-15), [FR-16](#FR-16), [FR-17](#FR-17), [FR-18](#FR-18), [FR-21](#FR-21), [FR-23](#FR-23) | [NFR-6](#NFR-6), [NFR-8](#NFR-8), [NFR-10](#NFR-10), [NFR-12](#NFR-12), [NFR-13](#NFR-13), [NFR-17](#NFR-17) | [IR-1](#IR-1), [IR-2](#IR-2), [IR-7](#IR-7), [IR-8](#IR-8), [IR-9](#IR-9), [IR-10](#IR-10), [IR-11](#IR-11) |
 | [BR-4](#BR-4) Cost | [FR-6](#FR-6), [FR-7](#FR-7), [FR-28](#FR-28), [FR-29](#FR-29) | [NFR-4](#NFR-4), [NFR-5](#NFR-5), [NFR-9](#NFR-9) | [IR-3](#IR-3), [IR-6](#IR-6), [IR-7](#IR-7), [IR-10](#IR-10) |
 | [BR-5](#BR-5) Fair play | — | [NFR-11](#NFR-11), [NFR-15](#NFR-15), [NFR-17](#NFR-17) | [IR-11](#IR-11) |
-| [BR-6](#BR-6) Client transparency | [FR-26](#FR-26), [FR-27](#FR-27), [FR-28](#FR-28), [FR-29](#FR-29), [FR-30](#FR-30), [FR-31](#FR-31) | [NFR-15](#NFR-15), [NFR-16](#NFR-16), [NFR-18](#NFR-18) | [IR-10](#IR-10) |
+| [BR-6](#BR-6) Client transparency | [FR-26](#FR-26), [FR-27](#FR-27), [FR-28](#FR-28), [FR-29](#FR-29), [FR-30](#FR-30), [FR-31](#FR-31), [FR-32](#FR-32) | [NFR-15](#NFR-15), [NFR-16](#NFR-16), [NFR-18](#NFR-18) | [IR-10](#IR-10) |
 
 <a id="event-labels"></a>
 ## Dashboard event labels
