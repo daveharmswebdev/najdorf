@@ -3,7 +3,7 @@
 // Every secret-looking string below is built at runtime by joining parts, so this file itself
 // passes the scan. Never write one out whole.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -91,6 +91,41 @@ describe("secrets: no secret in any tracked file", () => {
       { path: "apps/web/.env.production", line: 1, kind: "tracked .env file" },
       { path: ".env.local", line: 1, kind: "tracked .env file" },
     ]);
+  });
+
+  it("[NFR-12.a] catches prefix-shaped keys even when their random body happens to spell a placeholder word", () => {
+    const cases: { kind: string; line: string }[] = [
+      { kind: "Anthropic API key", line: j("sk-", "ant-", "api03-", "aB3d", "Your", "9kLm2Qx7Rt5Vw1Zp") },
+      { kind: "GitHub token", line: j("gh", "p_", "Ab12", "ExampLe", ALNUM.slice(0, 30)) },
+      { kind: "GitHub token", line: j("github", "_pat_", "11ABC", "dummy", ALNUM.slice(0, 20)) },
+      { kind: "AWS access key ID", line: j("AK", "IA", "Q7RK", "EXAMPLE", "2VX9L") },
+      { kind: "Lichess token", line: j("li", "p_", "Redacted", ALNUM.slice(0, 12)) },
+      { kind: "Slack token", line: j("xo", "xb-", "1234-", "placeholder", "-", ALNUM.slice(0, 8)) },
+      { kind: "Slack token", line: j("xo", "xp-", "x".repeat(8), ALNUM.slice(0, 8)) },
+    ];
+    for (const { kind, line } of cases) {
+      expect(scanFile("a.ts", `${line}\n`), kind).toEqual([{ path: "a.ts", line: 1, kind }]);
+    }
+    // The one exact exception: the AWS documentation's example key ID.
+    expect(scanFile("a.ts", j("AK", "IA", "IOSFODNN7", "EXAMPLE"))).toEqual([]);
+  });
+
+  it("[NFR-12.a] the CLI reports a tracked .env file even when it is binary, over 1 MiB, or a symlink", () => {
+    const root = gitRepo({
+      ".env": "A=1\n\0\n",
+      "big/.env.local": `${"a".repeat(1024 * 1024 + 10)}\n`,
+      "real.txt": "nothing here\n",
+      ".env.example": "A=\n",
+    });
+    mkdirSync(join(root, "cfg"));
+    symlinkSync("../real.txt", join(root, "cfg", ".env.production"));
+    execFileSync("git", ["add", "-A"], { cwd: root });
+    const r = run(root);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(".env:1: tracked .env file");
+    expect(r.out).toContain("big/.env.local:1: tracked .env file");
+    expect(r.out).toContain("cfg/.env.production:1: tracked .env file");
+    expect(r.out).not.toContain(".env.example");
   });
 
   it("[NFR-12.a] does not catch placeholders, environment lookups or short values", () => {

@@ -88,7 +88,7 @@ describe("pr-note: the client note in a pull request description", () => {
   });
 
   it("[NFR-16.a] fails a client note holding a requirement ID", () => {
-    for (const id of ["FR-3", "NFR-16", "BR-1", "IR-2", "FR-3.b"]) {
+    for (const id of ["FR-3", "NFR-16", "BR-1", "IR-2", "FR-3.b", "fr-3", "nfr-16.a", "Br-1", "ir-2"]) {
       const r = checkNote(body(`You can now see the promise ${id} on the dashboard.`));
       expect(r.ok, id).toBe(false);
       expect(r.message).toMatch(/requirement ID/);

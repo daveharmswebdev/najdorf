@@ -25,22 +25,30 @@ export interface TrackedFile {
 
 export const MAX_BYTES = 1024 * 1024;
 
-/** The patterns, each with the kind it reports. All global so every match is found. */
-const RULES: { kind: string; pattern: RegExp }[] = [
+/** A value made of placeholder words is documentation, not a secret. Only for the name-assignment rule. */
+const PLACEHOLDER = /your|example|placeholder|changeme|dummy|redacted|x{6,}|\*{6,}/i;
+
+/** The AWS documentation's example access key ID: the one exact value exempt from the AWS rule. */
+const AWS_EXAMPLE_KEY_ID = ["AKIA", "IOSFODNN7", "EXAMPLE"].join("");
+
+/**
+ * The patterns, each with the kind it reports. All global so every match is found. `exempt` says
+ * when a match is documentation rather than a secret; prefix-shaped keys have none, because a
+ * random key body can spell any word.
+ */
+const RULES: { kind: string; pattern: RegExp; exempt?: (m: RegExpMatchArray) => boolean }[] = [
   { kind: "Anthropic API key", pattern: /sk-ant-[A-Za-z0-9_-]{20,}/g },
   { kind: "GitHub token", pattern: /\b(?:gh[poshur]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,})/g },
-  { kind: "AWS access key ID", pattern: /\bAKIA[0-9A-Z]{16}\b/g },
+  { kind: "AWS access key ID", pattern: /\bAKIA[0-9A-Z]{16}\b/g, exempt: (m) => m[0] === AWS_EXAMPLE_KEY_ID },
   { kind: "Lichess token", pattern: /\blip_[A-Za-z0-9]{16,}/g },
   { kind: "Slack token", pattern: /\bxox[abpr]-[A-Za-z0-9-]{10,}/g },
   { kind: "private key", pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/g },
   {
     kind: "secret assigned to a name",
     pattern: /(?:api[_-]?key|secret|token|password)["']?\s*[:=]\s*["']([A-Za-z0-9_\-/+=]{20,})["']/gi,
+    exempt: (m) => PLACEHOLDER.test(m[1] ?? ""),
   },
 ];
-
-/** A value made of placeholder words is documentation, not a secret. */
-const PLACEHOLDER = /your|example|placeholder|changeme|dummy|redacted|x{6,}|\*{6,}/i;
 
 /** A tracked .env file is a finding by itself, whatever it holds; .env.example is the documented template. */
 function isEnvFile(path: string): boolean {
@@ -48,8 +56,18 @@ function isEnvFile(path: string): boolean {
   return (name === ".env" || name.startsWith(".env.")) && name !== ".env.example";
 }
 
-/** Scans one file's content. Pure. */
+/** The finding for a tracked .env file, from its path alone: no stat, no read. Pure. */
+export function envFileFindings(paths: string[]): Finding[] {
+  return paths.filter(isEnvFile).map((path) => ({ path, line: 1, kind: "tracked .env file" }));
+}
+
+/** Scans one file: its name (a .env file) and its content. Pure. */
 export function scanFile(path: string, content: string): Finding[] {
+  return [...envFileFindings([path]), ...contentFindings(path, content)];
+}
+
+/** The secrets in one file's content, one finding per line and kind. Pure. */
+export function contentFindings(path: string, content: string): Finding[] {
   const found: Finding[] = [];
   const seen = new Set<string>();
   const add = (line: number, kind: string): void => {
@@ -58,7 +76,6 @@ export function scanFile(path: string, content: string): Finding[] {
     seen.add(key);
     found.push({ path, line, kind });
   };
-  if (isEnvFile(path)) add(1, "tracked .env file");
 
   // Start offset of each line, to turn a match index into a line number.
   const starts = [0];
@@ -75,10 +92,9 @@ export function scanFile(path: string, content: string): Finding[] {
   };
 
   const hits: { index: number; kind: string }[] = [];
-  for (const { kind, pattern } of RULES) {
+  for (const { kind, pattern, exempt } of RULES) {
     for (const m of content.matchAll(pattern)) {
-      const value = m[1] ?? m[0];
-      if (PLACEHOLDER.test(value)) continue;
+      if (exempt?.(m)) continue;
       hits.push({ index: m.index, kind });
     }
   }
@@ -92,8 +108,11 @@ export function scan(files: TrackedFile[]): Finding[] {
   return files.flatMap((f) => scanFile(f.path, f.content));
 }
 
-/** Reads every tracked file under the git repository holding `cwd`. Skips binary and oversized files. */
-export function trackedFiles(cwd: string): { files: TrackedFile[]; skipped: number } {
+/**
+ * Lists every tracked path under the git repository holding `cwd`, and reads the regular files
+ * among them. Binary and oversized files are counted as skipped; symlinks and submodules are not read.
+ */
+export function trackedFiles(cwd: string): { paths: string[]; files: TrackedFile[]; skipped: number } {
   const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8" }).trim();
   const paths = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
     .split("\0")
@@ -121,14 +140,15 @@ export function trackedFiles(cwd: string): { files: TrackedFile[]; skipped: numb
     }
     files.push({ path, content: bytes.toString("utf8") });
   }
-  return { files, skipped };
+  return { paths, files, skipped };
 }
 
 /** The CI entry. Returns the exit code. */
 export function main(cwd: string = process.cwd(), out: (line: string) => void = console.log): number {
-  const { files, skipped } = trackedFiles(cwd);
-  // .env files are findings even when skipped for size or content.
-  const found = scan(files);
+  const { paths, files, skipped } = trackedFiles(cwd);
+  // The .env rule runs on every tracked path, before any stat, size or binary filtering, so a .env
+  // file is a finding even when it is a symlink, binary or over 1 MiB.
+  const found = [...envFileFindings(paths), ...files.flatMap((f) => contentFindings(f.path, f.content))];
   if (found.length) {
     for (const f of found) out(`${f.path}:${f.line}: ${f.kind}`);
     out(`${found.length} possible secret${found.length === 1 ? "" : "s"} in tracked files. Remove ${found.length === 1 ? "it" : "them"}, take the value from an environment variable, and rotate any real key.`);

@@ -16,7 +16,8 @@ export interface NoteResult {
 
 const HEADING = /^##\s+Client note\s*$/;
 const ANY_HEADING = /^#{1,6}\s/;
-const REQUIREMENT_ID = /\b(BR|FR|NFR|IR)-\d+/;
+// Case-insensitive: fr-3 is as much an ID to the client as FR-3.
+const REQUIREMENT_ID = /\b(BR|FR|NFR|IR)-\d+/i;
 const MIN_WORDS = 5;
 const MAX_WORDS = 40;
 
