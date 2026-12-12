@@ -28,6 +28,13 @@
       "mcp__requirements__req_show",
       "mcp__requirements__req_check"
     ],
+    "ask": [
+      "Bash(pnpm req accept:*)",
+      "Bash(pnpm req reject:*)",
+      "Bash(pnpm req retire:*)",
+      "Bash(pnpm req stamp:*)",
+      "Bash(pnpm req signoff:*)"
+    ],
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)"

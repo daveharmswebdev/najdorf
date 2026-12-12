@@ -133,7 +133,7 @@ Three rules make it trustworthy:
 | `req stamp FR-3` | Says "I re-read the client wording against the current text" (today's `glossary:stamp`) | **You only** |
 | `req signoff FR-12.b --note …` | Manual verification for a criterion a test can't prove (D7), recorded with date and who | **You only** |
 
-**How "you only" is enforced.** `accept`, `reject`, `retire`, `stamp` and `signoff` aren't exposed through MCP at all, and a PreToolUse hook denies them when an agent runs them in Bash. They ask for an interactive confirmation that shows the exact text being promised. An agent can draft anything, but only a person at a terminal can make a promise.
+**How "you only" is enforced (D13).** `accept`, `reject`, `retire`, `stamp` and `signoff` aren't exposed through MCP at all. At a terminal they show the exact text and ask. Otherwise they need `--yes`, and only the main session may pass it: a PreToolUse hook denies them to every subagent, and lets the main session run them only as `pnpm req <cmd> … --yes`, alone, which an `ask` rule in `.claude/settings.json` matches, so Claude Code shows Dave the exact command and waits for his approval (in auto mode too). Every decision is appended to `decisions` in the requirements file with date, who, and how (`terminal` or `approval-prompt`). An agent can draft anything, but only Dave makes a promise.
 
 **Implementation, briefly.** TypeScript on Node 24 (D10); a small argument parser; `ajv` for the schema; `gh` for issue data (no stored token); the MCP server is a thin adapter of about 100 lines over the same functions.
 

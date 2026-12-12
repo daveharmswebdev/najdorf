@@ -7,7 +7,10 @@
  *
  * 1. Only `req` writes requirements/requirements.json and docs/requirements.md: no direct edits,
  *    no shell writes (redirects, sed -i, tee, scripts that write files).
- * 2. accept, reject, retire, stamp and signoff are for a person at a terminal: denied to every agent.
+ * 2. accept, reject, retire, stamp and signoff are Dave's decisions (D13). Denied to every subagent.
+ *    The main session may run one only on Dave's instruction and only in the one exact form the
+ *    ask rules in .claude/settings.json match (`pnpm req <op> … --yes`, alone, no shell operators),
+ *    so the harness, not the model, always shows Dave the command to approve.
  * 3. Spokes never write requirements, not even through req: they report amends-needed or return
  *    proposals, and the coordinator applies them (docs/plan.md section 8, merge conflicts).
  * 4. A spoke may only edit files its agent owns (.claude/ownership.json), plus scratch files.
@@ -29,7 +32,7 @@ export function isScratchPath(abs: string): boolean {
 
 type HookInput = Record<string, unknown> & { agent_type?: string; tool_name?: string; tool_input?: Record<string, unknown> };
 
-const REQ_ONLY = `Requirements change only through req, never by hand or by script: \`pnpm req propose\` or \`pnpm req amend\` (or the requirements MCP tools). Decisions (accept, reject, retire, stamp, signoff) are Dave's, at his terminal.`;
+const REQ_ONLY = `Requirements change only through req, never by hand or by script: \`pnpm req propose\` or \`pnpm req amend\` (or the requirements MCP tools). Decisions (accept, reject, retire, stamp, signoff) are Dave's (D13).`;
 
 export function guardEdit(input: HookInput, ownership: Ownership): object | null {
   const ti = input.tool_input ?? {};
@@ -58,6 +61,8 @@ export function guardEdit(input: HookInput, ownership: Ownership): object | null
 /** `req <cmd>` however it is spelled: pnpm req, pnpm -s req, node …/cli.ts, the bin. */
 const REQ_CALL = String.raw`(?:\breq\b|packages/requirements/src/cli\.ts)`;
 const personOnly = new RegExp(`${REQ_CALL}(?:\\s+-\\S+)*\\s+(${PERSON_ONLY.join("|")})\\b`);
+/** The one form the ask rules match: `pnpm req <op> …`, alone, with --yes, nothing a shell would expand or chain. */
+const decisionForm = new RegExp(`^pnpm req (?:${PERSON_ONLY.join("|")}) [^;&|\`$()<>\\\n]*--yes\\b[^;&|\`$()<>\\\n]*$`);
 const reqWrite = new RegExp(`${REQ_CALL}(?:\\s+-\\S+)*\\s+(propose|amend)\\b`);
 const FILES = REQUIREMENTS_FILES.map((f) => f.replace(/[.]/g, "\\.")).join("|");
 const shellWrites: RegExp[] = [
@@ -75,8 +80,18 @@ export function guardBash(input: HookInput, ownership: Ownership): object | null
   const who = input.agent_type || "coordinator";
   const op = personOnly.exec(command)?.[1];
   if (op) {
-    log("bash_denied", { agent_type: who, rule: "person-only", op });
-    return deny(`\`req ${op}\` makes or withdraws a promise: only Dave runs it, at his terminal. Ask Dave to run it himself; never run it for him.`);
+    if (input.agent_id || input.agent_type) {
+      log("bash_denied", { agent_type: who, rule: "decision-subagent", op });
+      return deny(`\`req ${op}\` is Dave's decision. Subagents never run it: report it to the coordinator, who asks Dave.`);
+    }
+    if (!decisionForm.test(command.trim())) {
+      log("bash_denied", { agent_type: who, rule: "decision-form", op });
+      return deny(
+        `\`req ${op}\` is Dave's decision (D13). Run it only when Dave has asked for it, and only as one command in this exact form, so the harness shows him the prompt: pnpm req ${op} <ID> [options] --yes`,
+      );
+    }
+    log("decision_requested", { op }); // the ask rule now puts the exact command in front of Dave
+    return null;
   }
   if (input.agent_type && ownership.agents[input.agent_type] && reqWrite.test(command)) {
     log("bash_denied", { agent_type: who, rule: "spoke-req-write" });

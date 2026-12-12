@@ -47,19 +47,48 @@ describe("guard: edits", () => {
 describe("guard: shell", () => {
   const bash = (command: string, agent_type?: string) => guardBash({ tool_input: { command }, ...(agent_type ? { agent_type } : {}) }, ownership);
 
-  it("denies every person-only req command, however it is spelled, to everyone", () => {
+  const sub = (command: string, extra: Record<string, string>) => guardBash({ tool_input: { command }, ...extra }, ownership);
+
+  it("denies every decision command to every subagent, in any form, --yes included (D13)", () => {
     for (const command of [
+      "pnpm req accept FR-3 --yes",
       "pnpm req accept FR-3",
       "pnpm -s req reject FR-3 --reason x",
-      "pnpm req retire FR-3 --reason x",
-      "pnpm req stamp FR-3",
-      "pnpm req signoff FR-12.b --note x",
-      "node --no-warnings packages/requirements/src/cli.ts accept FR-3",
-      "cd /x && pnpm req --json accept FR-3",
+      "node --no-warnings packages/requirements/src/cli.ts signoff FR-1.a --note x --yes",
+    ]) {
+      expect(denied(sub(command, { agent_type: "core-agent", agent_id: "a1" })), command).toBe(true);
+      expect(denied(sub(command, { agent_id: "a2" })), `${command} (built-in subagent)`).toBe(true);
+      expect(reason(sub(command, { agent_id: "a2" }))).toMatch(/Subagents never run it/);
+    }
+  });
+
+  it("lets the main session run a decision only in the one form the ask rules match (D13)", () => {
+    for (const command of [
+      "pnpm req accept NFR-18 --yes",
+      "pnpm req accept NFR-18 --yes --wording-ok",
+      'pnpm req reject FR-3 --reason "not needed" --yes',
+      "pnpm req retire IR-1 --reason x --yes",
+      "pnpm req stamp FR-1 --group G --label L --yes",
+      "pnpm req signoff FR-1.a --note x --yes",
+    ]) {
+      expect(bash(command), command).toBeNull();
+    }
+  });
+
+  it("denies the main session any other spelling, so the approval prompt can't be skipped", () => {
+    for (const command of [
+      "pnpm req accept FR-3", // no --yes
+      "pnpm -s req accept FR-3 --yes", // the ask rule wouldn't match
+      "node --no-warnings packages/requirements/src/cli.ts accept FR-3 --yes",
+      "cd /x && pnpm req accept FR-3 --yes", // chained
+      "pnpm req accept FR-3 --yes; echo done",
+      "pnpm req accept FR-3 --yes | cat",
+      "pnpm req accept $(cat ids) --yes", // substitution
+      "pnpm req accept `cat ids` --yes",
+      "pnpm req accept FR-3 --yesterday",
     ]) {
       expect(denied(bash(command)), command).toBe(true);
-      expect(reason(bash(command))).toMatch(/only Dave runs it/);
-      expect(denied(bash(command, "core-agent")), command).toBe(true);
+      expect(reason(bash(command))).toMatch(/exact form/);
     }
   });
 

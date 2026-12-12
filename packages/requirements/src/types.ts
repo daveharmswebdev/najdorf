@@ -85,6 +85,20 @@ export interface EventLabel {
   label: string;
 }
 
+/**
+ * One decision by Dave (D13): who made it and how it was confirmed. Appended by the decision
+ * commands; never edited. "terminal": he answered the CLI's own question. "approval-prompt": the
+ * coordinator ran it with --yes on his instruction, after the harness showed him the exact command.
+ */
+export interface Decision {
+  date: string;
+  command: "accept" | "reject" | "retire" | "stamp" | "signoff";
+  id: string;
+  by: string;
+  via: "terminal" | "approval-prompt";
+  note?: string;
+}
+
 export interface RequirementsFile {
   $schema?: string;
   title: string;
@@ -94,4 +108,5 @@ export interface RequirementsFile {
   sections?: Section[];
   requirements: Requirement[];
   events?: EventLabel[];
+  decisions?: Decision[];
 }

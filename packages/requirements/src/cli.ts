@@ -3,9 +3,11 @@
 //
 // Read:            list, show, check, render
 // Anyone writes:   propose, amend
-// A person only:   accept, reject, retire, stamp, signoff. These show the exact text and ask for
-//                  confirmation at a terminal; with no terminal they refuse. The MCP server
-//                  (src/mcp.ts) does not offer them, and a hook denies them to agents.
+// Dave decides:    accept, reject, retire, stamp, signoff (D13). At a terminal they show the exact
+//                  text and ask. Without a terminal they need --yes, which the coordinator passes
+//                  only on Dave's instruction, behind the harness's approval prompt (an ask rule in
+//                  .claude/settings.json); a hook denies them to subagents. Each decision is
+//                  recorded in `decisions` with who and how. The MCP server does not offer them.
 // Later:           status, trace (phase 4, once tagged tests and CI results exist).
 import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
@@ -18,7 +20,7 @@ import { findRoot, pathsFor, readIfExists, readJson, writeAtomic, type Paths } f
 import { list, show, type ListRow, type ShowResult } from "./query.ts";
 import { renderMarkdown } from "./render.ts";
 import { exitCode, respond, UsageError, type Response } from "./response.ts";
-import type { Requirement, RequirementsFile } from "./types.ts";
+import type { Decision, Requirement, RequirementsFile } from "./types.ts";
 import { schemaErrors } from "./validate.ts";
 import { accept, amend, pending, propose, reject, retire, signoff, stamp, type Changed, type Pending, type Wording } from "./write.ts";
 
@@ -40,7 +42,7 @@ Propose (anyone, agents included)
   amend <ID> [--text "…"] [--add-criterion "…"] [--retire-criterion FR-3.c]
              [--ref A13] [--issue 12]
 
-Decide (a person at a terminal only)
+Decide (Dave: at a terminal, or --yes behind the approval prompt)
   accept <ID>            make what is pending on FR-3 (or one criterion, FR-3.b) a promise
   reject <ID> --reason "…"
   retire <ID> --reason "…"
@@ -48,6 +50,8 @@ Decide (a person at a terminal only)
                          confirm the client wording fits the current text
   signoff <criterion> --note "…"
                          record a criterion verified by hand (D7)
+  --yes                  confirm without a terminal (recorded as via approval-prompt)
+  --wording-ok           with accept --yes: the client wording fits the new text
 
 Options
   --json                 answer with the response object as JSON
@@ -64,7 +68,7 @@ export interface RunResult {
 
 /** What the CLI needs from the outside world; tests replace it. */
 export interface Deps {
-  /** A person is at a terminal (stdin is a TTY). Person-only commands refuse otherwise. */
+  /** A person is at a terminal (stdin is a TTY). Decision commands need --yes otherwise. */
   interactive: boolean;
   /** Shows the text, asks the question, resolves true on yes. */
   confirm: (preview: string, question: string) => Promise<boolean>;
@@ -122,6 +126,8 @@ const OPTIONS = {
   issue: { type: "string" },
   reason: { type: "string" },
   note: { type: "string" },
+  yes: { type: "boolean", default: false },
+  "wording-ok": { type: "boolean", default: false },
 } as const;
 
 type Values = ReturnType<typeof parseArgs<{ options: typeof OPTIONS; allowPositionals: true }>>["values"];
@@ -242,7 +248,10 @@ export async function run(argv: string[], cwd: string = process.cwd(), deps: Dep
   }
 }
 
-/** The person-only commands: refuse without a terminal, show the exact text, ask, then write. */
+/**
+ * The decision commands (D13): show the exact text; at a terminal ask, with --yes take the answer
+ * as given (the harness asked Dave before the command ran). Record who and how, then write.
+ */
 async function decide(
   command: "accept" | "reject" | "retire" | "stamp" | "signoff",
   id: string,
@@ -252,23 +261,50 @@ async function decide(
   deps: Deps,
   json: boolean,
 ): Promise<RunResult> {
-  if (!deps.interactive) {
-    throw new UsageError(`"${command}" needs a person at a terminal: only a person makes or withdraws a promise. Run it yourself: pnpm req ${command} ${id}`);
+  if (!deps.interactive && !values.yes) {
+    throw new UsageError(
+      `"${command}" is Dave's decision: run it at a terminal, or, only on Dave's instruction, as pnpm req ${command} ${id} --yes so the harness shows him the exact command to approve`,
+    );
   }
   const declined = (): RunResult => finish(respond(command, { id, changed: false }), json, () => "Nothing changed.");
+  const shown: string[] = [];
+  const confirm = async (preview: string, question: string): Promise<boolean> => {
+    if (!values.yes) return deps.confirm(preview, question);
+    shown.push(preview);
+    return true;
+  };
+  const record = (note?: string): Decision => ({
+    date: deps.today,
+    command,
+    id,
+    by: deps.who() || "unknown",
+    via: values.yes ? "approval-prompt" : "terminal",
+    ...(note ? { note } : {}),
+  });
+  const decided = <T,>(changed: Changed<T>, text: (d: T) => string, note?: string): RunResult => {
+    const result = writeDecision(command, paths, changed, record(note), json, text);
+    return shown.length && !json ? { ...result, stdout: `${shown.join("\n\n")}\n\n${result.stdout}` } : result;
+  };
 
   switch (command) {
     case "accept": {
       const p = pending(file, id);
       const r = requirementOf(file, id);
-      if (!(await deps.confirm(previewPending(r, p), "Make this a promise?"))) return declined();
+      if (!(await confirm(previewPending(r, p), "Make this a promise?"))) return declined();
       let stampWording = false;
-      if (r.client && (p.proposal || p.amendment)) {
+      const asksWording = Boolean(r.client && (p.proposal || p.amendment));
+      if (asksWording && r.client) {
         const text = p.amendment?.text ?? r.text;
-        stampWording = await deps.confirm(previewWording(r, text, r.client), "Is this client wording right for that text?");
+        if (values.yes) {
+          shown.push(previewWording(r, text, r.client));
+          stampWording = values["wording-ok"];
+        } else {
+          stampWording = await deps.confirm(previewWording(r, text, r.client), "Is this client wording right for that text?");
+        }
       }
       const changed = accept(file, id, deps.today, { stamp: stampWording });
-      return written(command, paths, changed, json, (d) =>
+      const note = asksWording ? (stampWording ? "client wording confirmed" : "client wording not confirmed") : undefined;
+      return decided(changed, (d) =>
         [
           `Accepted ${d.accepted.join(", ")}.`,
           d.retired.length ? `Retired ${d.retired.join(", ")}.` : "",
@@ -276,27 +312,28 @@ async function decide(
         ]
           .filter(Boolean)
           .join(" "),
+        note,
       );
     }
     case "reject": {
       const reason = values.reason ?? "";
       const p = pending(file, id);
       const changed = reject(file, id, reason); // validates the reason before asking
-      if (!(await deps.confirm(`${previewPending(requirementOf(file, id), p)}\n\nReason: ${reason}`, "Reject this?"))) return declined();
-      return written(command, paths, changed, json, (d) => `Rejected ${d.rejected.join(", ")}. It stays in the file, marked rejected.`);
+      if (!(await confirm(`${previewPending(requirementOf(file, id), p)}\n\nReason: ${reason}`, "Reject this?"))) return declined();
+      return decided(changed, (d) => `Rejected ${d.rejected.join(", ")}. It stays in the file, marked rejected.`, reason);
     }
     case "retire": {
       const changed = retire(file, id, values.reason ?? "", deps.today);
       const r = requirementOf(file, id);
-      if (!(await deps.confirm(`${r.id}${r.title ? ` · ${r.title}` : ""}\n\n${r.text}\n\nReason: ${values.reason}`, `Withdraw the promise ${r.id}?`))) return declined();
-      return written(command, paths, changed, json, (d) => `Retired ${d.id}. It stays in the file with the reason.`);
+      if (!(await confirm(`${r.id}${r.title ? ` · ${r.title}` : ""}\n\n${r.text}\n\nReason: ${values.reason}`, `Withdraw the promise ${r.id}?`))) return declined();
+      return decided(changed, (d) => `Retired ${d.id}. It stays in the file with the reason.`, values.reason);
     }
     case "stamp": {
       const w = wording(values);
       const changed = stamp(file, id, w);
       const r = requirementOf(changed.file, id);
-      if (!(await deps.confirm(previewWording(r, r.text, r.client ?? {}), "Is this client wording right for this text?"))) return declined();
-      return written(command, paths, changed, json, (d) => `Stamped ${d.id}'s client wording against its current text (${d.text_sha}).`);
+      if (!(await confirm(previewWording(r, r.text, r.client ?? {}), "Is this client wording right for this text?"))) return declined();
+      return decided(changed, (d) => `Stamped ${d.id}'s client wording against its current text (${d.text_sha}).`);
     }
     case "signoff": {
       const changed = signoff(file, id, values.note ?? "", deps.who(), deps.today);
@@ -304,10 +341,16 @@ async function decide(
       const r = requirementOf(file, id);
       const criterion = r.criteria?.find((x) => x.id === changed.data.id);
       const preview = `${changed.data.id}  ${criterion?.text ?? ""}\n\nVerified by hand: ${c.note}\nBy ${c.by}, ${c.date}`;
-      if (!(await deps.confirm(preview, `Sign off ${changed.data.id} as verified by hand?`))) return declined();
-      return written(command, paths, changed, json, (d) => `Signed off ${d.id}.`);
+      if (!(await confirm(preview, `Sign off ${changed.data.id} as verified by hand?`))) return declined();
+      return decided(changed, (d) => `Signed off ${d.id}.`, c.note);
     }
   }
+}
+
+/** Append the decision record to the changed file, then write it (only if it keeps the rules). */
+function writeDecision<T>(command: string, paths: Paths, changed: Changed<T>, decision: Decision, json: boolean, text: (d: T) => string): RunResult {
+  changed.file.decisions = [...(changed.file.decisions ?? []), decision];
+  return written(command, paths, changed, json, text);
 }
 
 function written<T>(command: string, paths: Paths, changed: Changed<T>, json: boolean, text: (d: T) => string): RunResult {

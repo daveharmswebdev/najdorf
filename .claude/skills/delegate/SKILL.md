@@ -21,8 +21,9 @@ spokes the task needs**: usually one implementation spoke, then the reviewer. Us
 - `pnpm req show <ID>` for every requirement the task serves. The **criteria** are the unit of
   work: list them, and make sure each one lands in some brief.
 - **Every criterion an implementation round names must be accepted** (D2: no code before the
-  promise). The brief check refuses otherwise. If one is still proposed, stop and ask Dave to
-  run `pnpm req accept <ID>` himself. Never run it, and never work around it by leaving the
+  promise). The brief check refuses otherwise. If one is still proposed, stop and put it on Dave's
+  decision sheet (`/requirement` step 4); accept it only when his own message says to. Never
+  work around it by leaving the
   criterion out of the brief while building it anyway.
 - If a criterion looks wrong or untestable, don't brief around it: draft the change with
   `/requirement` and let Dave decide first.

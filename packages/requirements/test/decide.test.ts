@@ -40,7 +40,7 @@ describe("person-only commands", () => {
       const before = readFileSync(join(root, "requirements", "requirements.json"), "utf8");
       const result = await runCli([...args, "--json"], root, agent);
       expect(result.code).toBe(2);
-      expect(JSON.parse(result.stdout).errors[0]).toMatch(new RegExp(`^"${args[0]}" needs a person at a terminal`));
+      expect(JSON.parse(result.stdout).errors[0]).toMatch(new RegExp(`^"${args[0]}" is Dave's decision`));
       expect(readFileSync(join(root, "requirements", "requirements.json"), "utf8")).toBe(before);
     });
   }
@@ -79,6 +79,52 @@ describe("person-only commands", () => {
     const root = repo();
     await runCli(["signoff", "FR-1.a", "--note", "Checked on a phone."], root, person(true));
     expect(stored(root).requirements[1]?.criteria?.[0]?.signoff).toEqual({ date: "2026-12-10", by: "Dave Harms", note: "Checked on a phone." });
+  });
+});
+
+describe("decisions on Dave's instruction (D13)", () => {
+  const coordinator: Deps = { interactive: false, today: "2026-12-12", who: () => "Dave Harms", confirm: async () => false };
+
+  it("--yes works without a terminal, shows the exact text, and records who and how", async () => {
+    const root = repo();
+    const result = await runCli(["accept", "FR-1.b", "--yes"], root, coordinator);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("FR-1.b  A game starts as Black.");
+    expect(result.stdout).toContain("Accepted FR-1.b.");
+    expect(stored(root).requirements[1]?.criteria?.[1]).toMatchObject({ lifecycle: "accepted", accepted: "2026-12-12" });
+    expect(stored(root).decisions).toEqual([{ date: "2026-12-12", command: "accept", id: "FR-1.b", by: "Dave Harms", via: "approval-prompt" }]);
+    expect((await runCli(["check"], root, agent)).code).toBe(0);
+  });
+
+  it("a decision at the terminal is recorded as via terminal", async () => {
+    const root = repo();
+    await runCli(["accept", "FR-1.b"], root, person(true));
+    expect(stored(root).decisions?.[0]).toMatchObject({ command: "accept", id: "FR-1.b", via: "terminal" });
+  });
+
+  it("--yes on an amendment leaves the client wording unconfirmed unless --wording-ok says it fits", async () => {
+    const without = repo();
+    await runCli(["amend", "FR-1", "--text", "The player can start or resume a game."], without, agent);
+    await runCli(["accept", "FR-1", "--yes"], without, coordinator);
+    expect(stored(without).decisions?.[0]?.note).toBe("client wording not confirmed");
+    expect((await runCli(["check"], without, agent)).code).toBe(1);
+
+    const withOk = repo();
+    await runCli(["amend", "FR-1", "--text", "The player can start or resume a game."], withOk, agent);
+    const result = await runCli(["accept", "FR-1", "--yes", "--wording-ok"], withOk, coordinator);
+    expect(result.stdout).toContain('Shown to the client as "Start a game" (Playing games)');
+    expect(stored(withOk).decisions?.[0]?.note).toBe("client wording confirmed");
+    expect((await runCli(["check"], withOk, agent)).code).toBe(0);
+  });
+
+  it("each kind of decision is appended, oldest first, with its reason or note", async () => {
+    const root = repo();
+    await runCli(["reject", "FR-1.b", "--reason", "Not needed.", "--yes"], root, coordinator);
+    await runCli(["signoff", "FR-1.a", "--note", "Checked on a phone.", "--yes"], root, coordinator);
+    expect(stored(root).decisions?.map((d) => [d.command, d.id, d.note])).toEqual([
+      ["reject", "FR-1.b", "Not needed."],
+      ["signoff", "FR-1.a", "Checked on a phone."],
+    ]);
   });
 });
 

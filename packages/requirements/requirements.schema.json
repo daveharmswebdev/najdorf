@@ -57,6 +57,26 @@
           "label": { "type": "string", "minLength": 1 }
         }
       }
+    },
+    "decisions": {
+      "description": "Every decision Dave made through req (D13), oldest first: who, and how it was confirmed. Appended by accept, reject, retire, stamp and signoff; never edited.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["date", "command", "id", "by", "via"],
+        "properties": {
+          "date": { "$ref": "#/$defs/date" },
+          "command": { "enum": ["accept", "reject", "retire", "stamp", "signoff"] },
+          "id": { "type": "string", "minLength": 1 },
+          "by": { "type": "string", "minLength": 1 },
+          "via": {
+            "description": "terminal: Dave answered the CLI's question. approval-prompt: the coordinator ran it with --yes on Dave's instruction, after the harness showed Dave the exact command.",
+            "enum": ["terminal", "approval-prompt"]
+          },
+          "note": { "type": "string" }
+        }
+      }
     }
   },
   "$defs": {

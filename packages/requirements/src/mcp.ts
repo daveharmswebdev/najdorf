@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The MCP server: the same operations as the CLI, as tools an agent calls instead of editing JSON
 // (docs/plan.md 5a). It offers only what anyone may do: read, check, propose, amend. accept,
-// reject, retire, stamp and signoff are not here at all: a promise is made by a person at a terminal.
+// reject, retire, stamp and signoff are not here at all: only Dave makes a promise (D13).
 // Every tool answers with the response object, as JSON.
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -66,7 +66,7 @@ export function callTool(name: string, args: Record<string, unknown>, ctx: Conte
 function written<T>(name: string, paths: Paths, changed: Changed<T>): Response {
   const errors = commit(paths, changed.file);
   if (errors.length) return respond(name, null, { errors });
-  return respond(name, changed.data, { warnings: ["This is a draft, not a promise. Only Dave can accept it, at his terminal."] });
+  return respond(name, changed.data, { warnings: ["This is a draft, not a promise. Only Dave can accept it (D13)."] });
 }
 
 function defined<K extends string>(args: Record<string, unknown>, keys: K[]): Partial<Record<K, string>> {

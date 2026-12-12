@@ -8,7 +8,8 @@ argument-hint: "[#issue ...] [max-parallel, default 2] [rounds: a number or 'all
 
 Dave's standing answer: "work the ready items in parallel, in separate worktrees, and land them".
 Don't ask that again; report what you did. **Standing answers never cover decisions about
-promises**: accepting, rejecting, retiring, stamping and signing off stay Dave's, at his terminal.
+promises**: accepting, rejecting, retiring, stamping and signing off stay Dave's (D13). Collect
+them on one decision sheet in the report; run one only when his own message asks for it.
 
 Arguments: `$ARGUMENTS`. Tokens `#n` are **focus issues**, worked first, in order. Of the bare
 numbers left, the first is how many to work at once (default 2), the second how many rounds

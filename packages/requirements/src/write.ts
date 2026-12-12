@@ -4,7 +4,7 @@
 //
 // Anyone, agents included: propose, amend.
 // A person only ("you only"): accept, reject, retire, stamp, signoff. The CLI asks for confirmation
-// at a terminal; the MCP server does not offer them; a hook denies them to agents.
+// at a terminal or with --yes behind the harness approval prompt (D13); the MCP server does not offer them; a hook denies them to subagents.
 import { parseKind } from "./model.ts";
 import { UsageError } from "./response.ts";
 import { textSha } from "./sha.ts";
@@ -342,5 +342,5 @@ export function signoff(
   return { file: out, data: { id: c.id, signoff: c.signoff } };
 }
 
-/** The ops a person must confirm at a terminal. Never offered through MCP; denied to agents by a hook. */
+/** Dave's decisions (D13). Never offered through MCP; denied to subagents by a hook. */
 export const PERSON_ONLY = ["accept", "reject", "retire", "stamp", "signoff"] as const;
