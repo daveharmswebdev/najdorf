@@ -2563,6 +2563,67 @@
           "accepted": "2026-12-12"
         }
       ]
+    },
+    {
+      "id": "NFR-19",
+      "kind": "non-functional",
+      "text": "The app's pages (the game, saved games and the promise board) carry over the look of the old chess tutor's modern edition: one set of named colours in light and dark, readable contrast, visible keyboard focus, and a layout that works from a phone to a desktop.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-12-12",
+          "change": "added",
+          "accepted": "2026-12-12"
+        }
+      ],
+      "title": "The look",
+      "sources": [
+        "BR-2"
+      ],
+      "client": {
+        "group": "Quality",
+        "label": "The app looks finished: easy to read, light or dark, on a phone or a desktop",
+        "text_sha": "513b5730"
+      },
+      "criteria": [
+        {
+          "id": "NFR-19.a",
+          "text": "Every colour the pages use, the board's squares, highlights and arrows included, comes from one set of named colour tokens defined in one place; a check run in CI fails when a stylesheet, inline style or board theme uses a colour that is not a token.",
+          "lifecycle": "accepted",
+          "accepted": "2026-12-12"
+        },
+        {
+          "id": "NFR-19.b",
+          "text": "The tokens hold the old chess tutor's modern-edition palette, with a light value and a dark value for each.",
+          "lifecycle": "accepted",
+          "accepted": "2026-12-12"
+        },
+        {
+          "id": "NFR-19.c",
+          "text": "The pages follow the device's light or dark setting, with no switch in the app.",
+          "lifecycle": "accepted",
+          "accepted": "2026-12-12"
+        },
+        {
+          "id": "NFR-19.d",
+          "text": "In both themes, every text colour has a contrast ratio of at least 4.5:1 against the background it is used on, and every non-text mark that carries meaning (control borders, colour dots, highlights) at least 3:1, computed by a test from the tokens.",
+          "lifecycle": "accepted",
+          "accepted": "2026-12-12"
+        },
+        {
+          "id": "NFR-19.e",
+          "text": "Every control the player can reach by keyboard shows a visible focus outline.",
+          "lifecycle": "accepted",
+          "accepted": "2026-12-12"
+        },
+        {
+          "id": "NFR-19.f",
+          "text": "On a phone (from 320 px wide) and on a desktop, the game page, the saved games page and the promise board look like the old app and nothing overflows the screen; checked by Dave by hand.",
+          "lifecycle": "accepted",
+          "accepted": "2026-12-12"
+        }
+      ]
     }
   ],
   "events": [
@@ -2606,6 +2667,14 @@
       "id": "FR-33",
       "by": "Dave Harms",
       "via": "approval-prompt"
+    },
+    {
+      "date": "2026-12-12",
+      "command": "accept",
+      "id": "NFR-19",
+      "by": "Dave Harms",
+      "via": "approval-prompt",
+      "note": "client wording confirmed"
     }
   ]
 }

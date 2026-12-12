@@ -817,6 +817,23 @@ Every FR and NFR in `requirements/requirements.json` carries its client wording 
   - **NFR-18.c** Each requirement's wording records the fingerprint of the text it was reviewed against, and CI fails when the text has changed since, until a person re-reads the wording and re-stamps it.
 - **History:** v1 2026-11-19 added (A10) · v2 2026-11-28 amended (A12) · v3 2026-12-12 amended
 
+<a id="NFR-19"></a>
+### NFR-19 · The look
+
+The app's pages (the game, saved games and the promise board) carry over the look of the old chess tutor's modern edition: one set of named colours in light and dark, readable contrast, visible keyboard focus, and a layout that works from a phone to a desktop.
+
+- **Lifecycle:** accepted
+- **Sources:** [BR-2](#BR-2)
+- **Client wording:** “The app looks finished: easy to read, light or dark, on a phone or a desktop” (Quality)
+- **Acceptance criteria:**
+  - **NFR-19.a** Every colour the pages use, the board's squares, highlights and arrows included, comes from one set of named colour tokens defined in one place; a check run in CI fails when a stylesheet, inline style or board theme uses a colour that is not a token.
+  - **NFR-19.b** The tokens hold the old chess tutor's modern-edition palette, with a light value and a dark value for each.
+  - **NFR-19.c** The pages follow the device's light or dark setting, with no switch in the app.
+  - **NFR-19.d** In both themes, every text colour has a contrast ratio of at least 4.5:1 against the background it is used on, and every non-text mark that carries meaning (control borders, colour dots, highlights) at least 3:1, computed by a test from the tokens.
+  - **NFR-19.e** Every control the player can reach by keyboard shows a visible focus outline.
+  - **NFR-19.f** On a phone (from 320 px wide) and on a desktop, the game page, the saved games page and the promise board look like the old app and nothing overflows the screen; checked by Dave by hand.
+- **History:** v1 2026-12-12 added
+
 <a id="infrastructure"></a>
 ## Infrastructure requirements
 
@@ -959,7 +976,7 @@ Generated from each requirement's sources, followed all the way up: a requiremen
 | Business | Functional | Non-functional | Infrastructure |
 |---|---|---|---|
 | [BR-1](#BR-1) Handle deviations | [FR-1](#FR-1), [FR-2](#FR-2), [FR-3](#FR-3), [FR-5](#FR-5), [FR-20](#FR-20), [FR-6](#FR-6), [FR-9](#FR-9), [FR-11](#FR-11), [FR-24](#FR-24), [FR-25](#FR-25), [FR-13](#FR-13), [FR-14](#FR-14), [FR-18](#FR-18), [FR-19](#FR-19), [FR-28](#FR-28) | [NFR-1](#NFR-1), [NFR-2](#NFR-2), [NFR-3](#NFR-3), [NFR-9](#NFR-9), [NFR-14](#NFR-14) | [IR-2](#IR-2), [IR-3](#IR-3), [IR-4](#IR-4), [IR-5](#IR-5), [IR-7](#IR-7), [IR-8](#IR-8), [IR-10](#IR-10) |
-| [BR-2](#BR-2) Build understanding | [FR-4](#FR-4), [FR-7](#FR-7), [FR-8](#FR-8), [FR-12](#FR-12), [FR-24](#FR-24), [FR-25](#FR-25), [FR-21](#FR-21), [FR-22](#FR-22), [FR-23](#FR-23), [FR-33](#FR-33) | [NFR-7](#NFR-7) | [IR-4](#IR-4) |
+| [BR-2](#BR-2) Build understanding | [FR-4](#FR-4), [FR-7](#FR-7), [FR-8](#FR-8), [FR-12](#FR-12), [FR-24](#FR-24), [FR-25](#FR-25), [FR-21](#FR-21), [FR-22](#FR-22), [FR-23](#FR-23), [FR-33](#FR-33) | [NFR-7](#NFR-7), [NFR-19](#NFR-19) | [IR-4](#IR-4) |
 | [BR-3](#BR-3) Claude + engine, exam prep | [FR-10](#FR-10), [FR-15](#FR-15), [FR-16](#FR-16), [FR-17](#FR-17), [FR-18](#FR-18), [FR-21](#FR-21), [FR-23](#FR-23) | [NFR-6](#NFR-6), [NFR-8](#NFR-8), [NFR-10](#NFR-10), [NFR-12](#NFR-12), [NFR-13](#NFR-13), [NFR-17](#NFR-17) | [IR-1](#IR-1), [IR-2](#IR-2), [IR-7](#IR-7), [IR-8](#IR-8), [IR-9](#IR-9), [IR-10](#IR-10), [IR-11](#IR-11) |
 | [BR-4](#BR-4) Cost | [FR-6](#FR-6), [FR-7](#FR-7), [FR-28](#FR-28), [FR-29](#FR-29) | [NFR-4](#NFR-4), [NFR-5](#NFR-5), [NFR-9](#NFR-9) | [IR-3](#IR-3), [IR-6](#IR-6), [IR-7](#IR-7), [IR-10](#IR-10) |
 | [BR-5](#BR-5) Fair play | — | [NFR-11](#NFR-11), [NFR-15](#NFR-15), [NFR-17](#NFR-17) | [IR-11](#IR-11) |
