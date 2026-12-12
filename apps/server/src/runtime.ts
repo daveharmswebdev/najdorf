@@ -3,6 +3,7 @@
 import type { Server } from "node:http";
 import type { Engine } from "@najdorf/engine";
 import { createGames, DEFAULT_IDLE_MS, DEFAULT_MAX_ENGINES, type Games } from "./games.ts";
+import { loadBoard } from "./promises.ts";
 import { createServer } from "./server.ts";
 
 export interface Config {
@@ -10,6 +11,8 @@ export interface Config {
   host: string;
   /** The deployed commit (Render sets RENDER_GIT_COMMIT), or "dev" locally. */
   version: string;
+  /** The full deployed commit SHA (RENDER_GIT_COMMIT), or null locally: the promise board links to it. */
+  commit: string | null;
   /** Live Stockfish processes at most (MAX_ENGINES). */
   maxEngines: number;
   /** An engine is released after this long without a bot move (ENGINE_IDLE_MS). */
@@ -30,6 +33,7 @@ export function readConfig(env: Env): Config {
     port: Number(env.PORT ?? 3000),
     host: env.HOST ?? "0.0.0.0",
     version: env.RENDER_GIT_COMMIT?.slice(0, 7) ?? "dev",
+    commit: env.RENDER_GIT_COMMIT || null,
     maxEngines: positiveInt(env.MAX_ENGINES, DEFAULT_MAX_ENGINES),
     engineIdleMs: positiveInt(env.ENGINE_IDLE_MS, DEFAULT_IDLE_MS),
   };
@@ -53,7 +57,7 @@ export async function shutdown(server: Server, games: Games): Promise<void> {
 export async function start(env: Env, deps: StartDeps): Promise<{ server: Server; games: Games; config: Config }> {
   const config = readConfig(env);
   const games = createGames({ createEngine: deps.createEngine, maxEngines: config.maxEngines, idleMs: config.engineIdleMs });
-  const server = createServer({ version: config.version, games });
+  const server = createServer({ version: config.version, games, promises: loadBoard({ sha: config.commit }) });
   await new Promise<void>((resolve) => server.listen(config.port, config.host, resolve));
   deps.log?.(`najdorf ${config.version} listening on http://${config.host}:${config.port} (at most ${config.maxEngines} engines)`);
   deps.proc.on("SIGTERM", () => {

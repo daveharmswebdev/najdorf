@@ -23,3 +23,15 @@ form button, .controls button, #promotion button { font: inherit; padding: .35re
 #message { min-height: 1.5em; }
 #message.error { color: #b00020; }
 footer { max-width: 52rem; margin: 2rem auto; padding: 0 1.5rem; color: #666; font-size: .85rem; }
+/* The promise board (/promises) */
+.promises .id { color: #666; font-size: .8rem; font-weight: normal; font-family: ui-monospace, monospace; }
+.promises .totals { font-size: 1.1rem; }
+.promises h2 { margin: 2rem 0 .5rem; border-bottom: 1px solid #ddd; }
+.promises h3 { font-size: 1.05rem; margin: 1.25rem 0 .25rem; }
+.promises .criteria { list-style: none; padding-left: 0; }
+.promises .criterion { margin: .5rem 0; padding: .4rem .6rem; border-left: 4px solid #bbb; background: #fff; }
+.promises .criterion.proven { border-left-color: #2f855a; }
+.promises .criterion.signed-off { border-left-color: #2b6cb0; }
+.promises .criterion.not-proven { border-left-color: #c05621; }
+.promises .status { margin: .25rem 0 0; font-size: .9rem; font-weight: 600; }
+.promises .tests { margin: .1rem 0 0; font-size: .85rem; }

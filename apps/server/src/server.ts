@@ -4,12 +4,15 @@ import { readFileSync } from "node:fs";
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createEngine } from "@najdorf/engine";
 import { createGames, DEFAULT_STRENGTH, GameError, type Games, isApproximate, STRENGTHS } from "./games.ts";
+import { type Board, loadBoard, renderBoard } from "./promises.ts";
 
 export interface ServerOptions {
   /** The running version: the deployed commit, or "dev" locally. */
   version: string;
   /** The games this server plays. Defaults to games against the real engine. */
   games?: Games;
+  /** The promise board served at /promises (#18). Defaults to the board of this checkout, with no deployed commit. */
+  promises?: Board;
 }
 
 const escape = (s: string): string =>
@@ -79,7 +82,7 @@ function page(version: string): string {
   </section>
   <p id="message" role="status"></p>
 </main>
-<footer>Version ${escape(version)}</footer>
+<footer>Version ${escape(version)} · <a href="/promises">Promises</a></footer>
 <script type="module" src="/app.js"></script>
 </body>
 </html>
@@ -121,8 +124,10 @@ const text = (res: ServerResponse, status: number, body: string, headers: Record
 
 type Route = { methods: string[]; handle: (req: IncomingMessage, res: ServerResponse, id: string) => Promise<void> | void };
 
-export function createServer({ version, games = createGames({ createEngine: () => createEngine() }) }: ServerOptions): Server {
+export function createServer({ version, games = createGames({ createEngine: () => createEngine() }), promises }: ServerOptions): Server {
   const html = page(version);
+  // Built once: the deployed files don't change while the server runs.
+  const promisesHtml = renderBoard(promises ?? loadBoard({ sha: null }));
 
   function route(path: string): Route | null {
     if (path === "/api/health") {
@@ -132,6 +137,12 @@ export function createServer({ version, games = createGames({ createEngine: () =
       return {
         methods: ["GET", "HEAD"],
         handle: (_q, res) => void res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(html),
+      };
+    }
+    if (path === "/promises") {
+      return {
+        methods: ["GET", "HEAD"],
+        handle: (_q, res) => void res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(promisesHtml),
       };
     }
     const asset = ASSETS[path];
