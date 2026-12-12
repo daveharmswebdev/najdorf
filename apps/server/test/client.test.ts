@@ -1,0 +1,99 @@
+// The page's own logic (public/board.js), the part app.js draws from: tested with a stub fetch.
+import { describe, expect, it } from "vitest";
+import { isPromotion, piecesFrom, submit, view, type GameView } from "../public/board.js";
+
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const AFTER_E4_E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2";
+
+const state = (over: Partial<GameView> = {}): GameView => ({
+  id: "g1",
+  color: "white",
+  strength: 1400,
+  fen: START_FEN,
+  moves: [],
+  turn: "white",
+  status: "playing",
+  result: null,
+  lastMove: null,
+  ...over,
+});
+
+/** A stub fetch answering from a table of "METHOD path" -> [status, body], and recording each call. */
+function stubFetch(table: Record<string, [number, unknown]>) {
+  const calls: string[] = [];
+  const fn = async (path: string, init?: { method?: string; body?: string }) => {
+    const key = `${init?.method ?? "GET"} ${path}`;
+    calls.push(key);
+    const hit = table[key];
+    if (!hit) return new Response(JSON.stringify({ error: "Not found." }), { status: 404 });
+    return new Response(JSON.stringify(hit[1]), { status: hit[0], headers: { "content-type": "application/json" } });
+  };
+  return { fn, calls };
+}
+
+describe("drawing the server state", () => {
+  it("draws all 64 squares from the FEN, oriented to the player's colour", () => {
+    const white = view(state({ fen: AFTER_E4_E5, moves: ["e4", "e5"], lastMove: { from: "e7", to: "e5" } }));
+    expect(white.squares).toHaveLength(64);
+    expect(white.squares[0]).toMatchObject({ square: "a8", piece: "r", light: true });
+    expect(white.squares[63]).toMatchObject({ square: "h1", piece: "R" });
+    expect(white.squares.find((s) => s.square === "e4")?.piece).toBe("P");
+    expect(white.squares.filter((s) => s.last).map((s) => s.square).sort()).toEqual(["e5", "e7"]);
+    const black = view(state({ color: "black" }));
+    expect(black.squares[0]).toMatchObject({ square: "h1", piece: "R" });
+    expect(black.squares[63]).toMatchObject({ square: "a8", piece: "r" });
+  });
+
+  it("[FR-4.b] the drawn move list shows every SAN in order, numbered by move", () => {
+    const moves = ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O"];
+    expect(view(state({ moves })).moveRows).toEqual(["1. e4 e5", "2. Nf3 Nc6", "3. Bb5 a6", "4. Ba4 Nf6", "5. O-O"]);
+    expect(view(state({ moves: [] })).moveRows).toEqual([]);
+    expect(view(state({ moves: ["d4"] })).moveRows).toEqual(["1. d4"]);
+  });
+
+  it("says when the game is over, and who won", () => {
+    expect(view(state({ status: "checkmate", result: "0-1" })).message).toBe("Checkmate. Black wins (0-1).");
+    expect(view(state({ status: "stalemate", result: "1/2-1/2" })).message).toBe("Stalemate. Drawn (1/2-1/2).");
+    expect(view(state()).message).toBe("Your move.");
+  });
+});
+
+describe("sending a move", () => {
+  it("[FR-4.a] a refused move re-fetches the game and the drawn board equals the server state before the move", async () => {
+    const before = state({ fen: AFTER_E4_E5, moves: ["e4", "e5"], lastMove: { from: "e7", to: "e5" } });
+    const { fn, calls } = stubFetch({
+      "POST /api/games/g1/moves": [400, { error: "Illegal move: e4e6." }],
+      "GET /api/games/g1": [200, before],
+    });
+    const out = await submit(fn, "POST", "/api/games/g1/moves", { from: "e4", to: "e6" }, "g1");
+    expect(out.error).toBe("Illegal move: e4e6.");
+    expect(calls).toEqual(["POST /api/games/g1/moves", "GET /api/games/g1"]);
+    expect(out.state).toEqual(before);
+    expect(view(out.state!)).toEqual(view(before));
+  });
+
+  it("an accepted move draws the state the server returned", async () => {
+    const after = state({ fen: AFTER_E4_E5, moves: ["e4", "e5"] });
+    const { fn, calls } = stubFetch({ "POST /api/games/g1/moves": [200, after] });
+    const out = await submit(fn, "POST", "/api/games/g1/moves", { from: "e2", to: "e4" }, "g1");
+    expect(out).toEqual({ state: after, error: null });
+    expect(calls).toEqual(["POST /api/games/g1/moves"]);
+  });
+});
+
+describe("promotion", () => {
+  it("asks for a piece only for a pawn move to the last rank it could make: straight ahead to an empty square, or a capture on an adjacent file", () => {
+    const pieces = piecesFrom("1n5k/P1P5/8/8/8/8/1p6/K1N5 w - - 0 1");
+    expect(isPromotion(pieces, "a7", "a8")).toBe(true);
+    expect(isPromotion(pieces, "a7", "b8")).toBe(true); // captures the knight
+    expect(isPromotion(pieces, "c7", "b8")).toBe(true);
+    expect(isPromotion(pieces, "c7", "c8")).toBe(true);
+    expect(isPromotion(pieces, "c7", "d8")).toBe(false); // nothing to capture
+    expect(isPromotion(pieces, "a7", "c8")).toBe(false); // two files away
+    expect(isPromotion(pieces, "a7", "h8")).toBe(false);
+    expect(isPromotion(pieces, "c1", "c8")).toBe(false); // not a pawn
+    expect(isPromotion(pieces, "b2", "c1")).toBe(true); // Black's pawn captures on c1
+    expect(isPromotion(pieces, "b2", "b1")).toBe(true);
+    expect(isPromotion(pieces, "b2", "a1")).toBe(false); // a king is never captured
+  });
+});

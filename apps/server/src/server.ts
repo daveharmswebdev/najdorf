@@ -18,6 +18,7 @@ const escape = (s: string): string =>
 const publicFile = (name: string): string => readFileSync(new URL(`../public/${name}`, import.meta.url), "utf8");
 const ASSETS: Record<string, { type: string; body: string }> = {
   "/app.js": { type: "text/javascript; charset=utf-8", body: publicFile("app.js") },
+  "/board.js": { type: "text/javascript; charset=utf-8", body: publicFile("board.js") },
   "/app.css": { type: "text/css; charset=utf-8", body: publicFile("app.css") },
 };
 
@@ -85,14 +86,18 @@ function page(version: string): string {
 `;
 }
 
+/** Request bodies are small JSON objects: at most this many bytes. */
 const MAX_BODY = 4096;
 
 async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
-  let body = "";
-  for await (const chunk of req) {
-    body += chunk;
-    if (body.length > MAX_BODY) throw new GameError(413, "The request body is too large.");
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    bytes += chunk.length;
+    if (bytes > MAX_BODY) throw new GameError(413, "The request body is too large.");
+    chunks.push(chunk);
   }
+  const body = Buffer.concat(chunks).toString("utf8");
   if (body.trim() === "") return {};
   let parsed: unknown;
   try {

@@ -98,7 +98,11 @@ describe("health check and page", () => {
     const js = await fetch(`${base}/app.js`);
     expect(js.status).toBe(200);
     expect(js.headers.get("content-type")).toMatch(/^text\/javascript/);
-    expect(await js.text()).toContain("/api/games");
+    expect(await js.text()).toContain('from "/board.js"');
+    const board = await fetch(`${base}/board.js`);
+    expect(board.status).toBe(200);
+    expect(board.headers.get("content-type")).toMatch(/^text\/javascript/);
+    expect(await board.text()).toContain("export async function submit");
     const css = await fetch(`${base}/app.css`);
     expect(css.status).toBe(200);
     expect(css.headers.get("content-type")).toMatch(/^text\/css/);
@@ -194,6 +198,13 @@ describe("starting and reopening a game", () => {
     expect(engines.calls.map((c) => c.strength)).toEqual([2300, 800, 800, 2300]);
   });
 
+  it("limits a request body by bytes, not characters", async () => {
+    const { base } = await start();
+    const body = JSON.stringify({ color: "white", strength: 1400, pad: "é".repeat(3000) }); // ~6 KB, 3 K characters
+    const res = await fetch(`${base}/api/games`, { method: "POST", headers: { "content-type": "application/json" }, body });
+    expect(res.status).toBe(413);
+  });
+
   it("answers 404 for a game that does not exist", async () => {
     const { base } = await start();
     const { status, json } = await call(base, "GET", "/api/games/abcdefabcdefabcd");
@@ -279,6 +290,20 @@ describe("playing", () => {
     expect(json).toMatchObject({ fen: earlier.fen, moves: earlier.moves, status: "playing", result: null });
   });
 
+  it("[FR-4.c] a takeback in a Black game undoes the player's move and the bot's reply, restoring the exact earlier position and move list", async () => {
+    const { base, engines } = await start();
+    engines.script = ["e2e4", "g1f3", "d2d4"];
+    const game = await newGame(base, "black", 1400);
+    const earlier = await play(base, game.id, { uci: "c7c5" });
+    expect(earlier.moves).toEqual(["e4", "c5", "Nf3"]);
+    const later = await play(base, game.id, { uci: "d7d6" });
+    expect(later.moves).toEqual(["e4", "c5", "Nf3", "d6", "d4"]);
+    const { status, json } = await call(base, "POST", `/api/games/${game.id}/takeback`);
+    expect(status).toBe(200);
+    expect(json).toMatchObject({ fen: earlier.fen, moves: earlier.moves, turn: "black", status: "playing" });
+    expect(await getGame(base, game.id)).toMatchObject({ fen: earlier.fen, moves: earlier.moves });
+  });
+
   it("a takeback as Black cannot undo the bot's first move", async () => {
     const { base } = await start();
     const game = await newGame(base, "black", 1400);
@@ -342,16 +367,18 @@ describe("engines (IR-3: one per active game)", () => {
     expect(engines.closed).toBe(1);
   });
 
-  it("refuses a new game with a plain message when the engine limit is reached, until a game ends", async () => {
-    const { base, engines } = await start("dev", { maxEngines: 1 });
+  it("when every engine is busy, a new Black game is refused with a plain message and not stored, until a game ends", async () => {
+    const { base, engines, games } = await start("dev", { maxEngines: 1 });
     engines.script = ["f2f3", "g2g4"];
     const game = await newGame(base, "black", 1400);
-    const refused = await call(base, "POST", "/api/games", { color: "white", strength: 1400 });
+    const refused = await call(base, "POST", "/api/games", { color: "black", strength: 1400 });
     expect(refused.status).toBe(503);
-    expect(refused.json.error).toMatch(/^[^\n]*limit[^\n]*$/i);
+    expect(refused.json.error).toMatch(/^[^\n]*busy[^\n]*$/i);
+    expect(games.stats().games).toBe(1);
+    await newGame(base, "white", 1400); // a White game needs no engine until its first move
     await play(base, game.id, { uci: "e7e5" });
     await play(base, game.id, { uci: "d8h4" });
-    await newGame(base, "white", 1400);
+    await newGame(base, "black", 1400);
   });
 
   it("closes an idle game's engine, and the game carries on with a new one", async () => {

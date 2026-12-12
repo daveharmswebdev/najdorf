@@ -1,9 +1,11 @@
 // Games against the sparring bot (#6, slice 1). chess.js decides legality and game state; the bot's
 // moves come from the Engine. Games live in memory until storage arrives (slice 4).
 //
-// Engines (IR-3): one per active game, created when the bot first needs to move, closed when the
-// game ends or has been idle for idleMs. An active game holds one of maxEngines slots from the
-// moment it starts; a new game beyond the limit is refused.
+// Engines (IR-3): one per active game. A game takes one of maxEngines slots only when the bot must
+// move and the game has no engine; the engine is closed, and the slot freed, when the game ends or
+// after idleMs without a bot move. bestMove takes a FEN, so a dropped engine is simply re-created at
+// the next bot move. Each Stockfish process is about 130 MB, hence a small cap on a 512 MB instance.
+// Stored games are capped too (maxGames), dropping the least recently used game without an engine.
 import { randomBytes } from "node:crypto";
 import { Chess } from "chess.js";
 import { MAX_STRENGTH, MIN_STRENGTH, STRENGTH_STEP, UCI_ELO_FLOOR, type Engine } from "@najdorf/engine";
@@ -44,15 +46,21 @@ export const DEFAULT_STRENGTH = 1400;
 /** Below Stockfish's own UCI_Elo floor the engine's moves are weakened in code: shown as approximate (FR-3.d). */
 export const isApproximate = (strength: number): boolean => strength < UCI_ELO_FLOOR;
 
-export const DEFAULT_MAX_ENGINES = 20;
-export const DEFAULT_IDLE_MS = 30 * 60 * 1000;
+/** About 130 MB of RSS per WASM Stockfish: 3 fit beside the server on a 512 MB Render Starter. */
+export const DEFAULT_MAX_ENGINES = 3;
+/** An engine is released after this long without a bot move. */
+export const DEFAULT_IDLE_MS = 2 * 60 * 1000;
+/** Games kept in memory at most. */
+export const DEFAULT_MAX_GAMES = 1000;
 
 export interface GamesOptions {
   createEngine: () => Promise<Engine>;
-  /** Live engines (active games) at most. */
+  /** Live engines at most. */
   maxEngines?: number;
-  /** An active game untouched this long has its engine closed. */
+  /** A game's engine is closed after this long without a bot move. */
   idleMs?: number;
+  /** Stored games at most. */
+  maxGames?: number;
 }
 
 export interface CreateInput {
@@ -67,6 +75,8 @@ export interface Games {
   get(id: string): Promise<GameState>;
   move(id: string, input: MoveInput): Promise<GameState>;
   takeback(id: string): Promise<GameState>;
+  /** Stored games, and live engines (slots in use). */
+  stats(): { games: number; engines: number };
   closeAll(): Promise<void>;
 }
 
@@ -78,6 +88,10 @@ interface Game {
   engine: Promise<Engine> | null;
   holdsSlot: boolean;
   timer: NodeJS.Timeout | null;
+  /** Bumped at every bot move: an idle release queued earlier sees the change and does nothing. */
+  generation: number;
+  /** Operations queued or running on this game. */
+  pending: number;
   queue: Promise<unknown>;
 }
 
@@ -88,18 +102,10 @@ const UCI = /^([a-h][1-8])([a-h][1-8])([qrbn])?$/;
 export function createGames(options: GamesOptions): Games {
   const maxEngines = options.maxEngines ?? DEFAULT_MAX_ENGINES;
   const idleMs = options.idleMs ?? DEFAULT_IDLE_MS;
+  const maxGames = options.maxGames ?? DEFAULT_MAX_GAMES;
+  /** In least-recently-used order: every access moves a game to the end. */
   const games = new Map<string, Game>();
   let slots = 0;
-
-  const full = (): GameError =>
-    new GameError(503, `The server is at its limit of ${maxEngines} games in play; please try again in a few minutes.`);
-
-  function acquire(game: Game): void {
-    if (game.holdsSlot) return;
-    if (slots >= maxEngines) throw full();
-    slots++;
-    game.holdsSlot = true;
-  }
 
   async function release(game: Game): Promise<void> {
     if (game.timer) clearTimeout(game.timer);
@@ -111,18 +117,26 @@ export function createGames(options: GamesOptions): Games {
     if (engine) await engine.then((e) => e.close()).catch(() => undefined);
   }
 
-  /** Restart the idle clock of a game that holds an engine slot. */
+  /** A bot move just happened: restart the idle clock of the game's engine. */
   function touch(game: Game): void {
+    game.generation++;
     if (game.timer) clearTimeout(game.timer);
     game.timer = null;
     if (!game.holdsSlot) return;
-    game.timer = setTimeout(() => void serial(game, () => release(game)), idleMs);
+    const generation = game.generation;
+    game.timer = setTimeout(() => {
+      void serial(game, async () => {
+        // Queued behind a move that has since used the engine: not idle any more.
+        if (game.generation === generation) await release(game);
+      });
+    }, idleMs);
     game.timer.unref();
   }
 
   /** One operation at a time per game, so a move and a takeback never interleave. */
   function serial<T>(game: Game, op: () => Promise<T>): Promise<T> {
-    const run = game.queue.then(op);
+    game.pending++;
+    const run = game.queue.then(op).finally(() => game.pending--);
     game.queue = run.catch(() => undefined);
     return run;
   }
@@ -130,16 +144,27 @@ export function createGames(options: GamesOptions): Games {
   function find(id: string): Game {
     const game = games.get(id);
     if (!game) throw new GameError(404, "There is no game with that id.");
+    games.delete(id);
+    games.set(id, game);
     return game;
   }
 
   const sideOf = (c: "w" | "b"): Color => (c === "w" ? "white" : "black");
 
-  /** The bot's reply in the current position. On failure the position is unchanged and the engine dropped. */
+  /**
+   * The bot's reply in the current position. Takes an engine slot only if the game has no engine.
+   * On any failure the position is unchanged; a failed engine is dropped.
+   */
   async function botMove(game: Game): Promise<void> {
-    acquire(game);
+    if (!game.engine) {
+      if (slots >= maxEngines) {
+        throw new GameError(503, "All the bots are busy right now; please try again in a minute.");
+      }
+      slots++;
+      game.holdsSlot = true;
+      game.engine = options.createEngine();
+    }
     try {
-      game.engine ??= options.createEngine();
       const engine = await game.engine;
       const { uci } = await engine.bestMove(game.chess.fen(), game.strength);
       const m = UCI.exec(uci);
@@ -149,6 +174,19 @@ export function createGames(options: GamesOptions): Games {
       await release(game);
       throw new GameError(503, "The bot could not answer just now; please try again.", { cause: err });
     }
+    touch(game);
+  }
+
+  /** Make room for one more game: drop the least recently used game that holds no engine and is idle. */
+  function makeRoom(): boolean {
+    if (games.size < maxGames) return true;
+    for (const [id, game] of games) {
+      if (!game.holdsSlot && game.pending === 0) {
+        games.delete(id);
+        return true;
+      }
+    }
+    return false;
   }
 
   function state(game: Game): GameState {
@@ -211,21 +249,23 @@ export function createGames(options: GamesOptions): Games {
         engine: null,
         holdsSlot: false,
         timer: null,
+        generation: 0,
+        pending: 0,
         queue: Promise.resolve(),
       };
-      acquire(game);
+      // Not stored until the bot's first move (as Black) has succeeded: a refusal leaves nothing behind.
       if (sideOf(game.chess.turn()) !== color && !game.chess.isGameOver()) await botMove(game);
+      if (!makeRoom()) {
+        await release(game);
+        throw new GameError(503, "The server is holding too many games in play; please try again later.");
+      }
       games.set(game.id, game);
-      touch(game);
       return state(game);
     },
 
     async get(id) {
       const game = find(id);
-      return serial(game, async () => {
-        touch(game);
-        return state(game);
-      });
+      return serial(game, async () => state(game));
     },
 
     async move(id, input) {
@@ -249,7 +289,6 @@ export function createGames(options: GamesOptions): Games {
           }
         }
         if (chess.isGameOver()) await release(game);
-        touch(game);
         return state(game);
       });
     },
@@ -270,9 +309,12 @@ export function createGames(options: GamesOptions): Games {
         } else {
           throw new GameError(409, "There is nothing to take back.");
         }
-        touch(game);
         return state(game);
       });
+    },
+
+    stats() {
+      return { games: games.size, engines: slots };
     },
 
     async closeAll() {

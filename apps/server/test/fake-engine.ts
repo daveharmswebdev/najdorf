@@ -11,6 +11,8 @@ export class FakeEngines {
   script: string[] = [];
   /** When true, bestMove rejects as a crashed engine would. */
   fail = false;
+  /** When set, bestMove waits for it before answering: a slow search. */
+  gate: Promise<void> | null = null;
 
   get live(): number {
     return this.created - this.closed;
@@ -23,6 +25,7 @@ export class FakeEngines {
       bestMove: async (fen, strength) => {
         if (closed) throw new Error("Engine is closed");
         this.calls.push({ fen, strength });
+        if (this.gate) await this.gate;
         if (this.fail) throw new Error("Stockfish exited (code 1)");
         const legal = new Chess(fen).moves({ verbose: true });
         if (legal.length === 0) throw new Error(`no legal moves in ${fen}`);

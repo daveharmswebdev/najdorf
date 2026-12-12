@@ -1,0 +1,55 @@
+// What main.ts runs: configuration from the environment, and a clean shutdown on SIGTERM.
+import { EventEmitter } from "node:events";
+import type { AddressInfo } from "node:net";
+import { describe, expect, it, vi } from "vitest";
+import { readConfig, start } from "../src/runtime.ts";
+import { FakeEngines } from "./fake-engine.ts";
+
+function fakeProcess() {
+  return Object.assign(new EventEmitter(), { exit: vi.fn((_code: number) => undefined) });
+}
+
+const post = (base: string, body: unknown) =>
+  fetch(`${base}/api/games`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+describe("configuration", () => {
+  it("reads the engine cap and idle time from MAX_ENGINES and ENGINE_IDLE_MS, falling back to 3 and 2 minutes", () => {
+    expect(readConfig({})).toMatchObject({ port: 3000, host: "0.0.0.0", version: "dev", maxEngines: 3, engineIdleMs: 120_000 });
+    expect(readConfig({ MAX_ENGINES: "5", ENGINE_IDLE_MS: "60000", PORT: "8080", HOST: "127.0.0.1", RENDER_GIT_COMMIT: "0123456789abc" }))
+      .toEqual({ port: 8080, host: "127.0.0.1", version: "0123456", maxEngines: 5, engineIdleMs: 60_000 });
+    for (const bad of ["", "0", "-2", "2.5", "three", "1e3x"]) {
+      expect(readConfig({ MAX_ENGINES: bad, ENGINE_IDLE_MS: bad }), bad).toMatchObject({ maxEngines: 3, engineIdleMs: 120_000 });
+    }
+  });
+
+  it("the running server applies MAX_ENGINES: with 1, a second game needing the bot is refused with 503", async () => {
+    const engines = new FakeEngines();
+    const proc = fakeProcess();
+    const { server, games } = await start({ PORT: "0", HOST: "127.0.0.1", MAX_ENGINES: "1" }, { createEngine: engines.factory, proc });
+    try {
+      const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      expect((await post(base, { color: "black", strength: 1400 })).status).toBe(201);
+      const refused = await post(base, { color: "black", strength: 1400 });
+      expect(refused.status).toBe(503);
+      expect(engines.created).toBe(1);
+    } finally {
+      await games.closeAll();
+      await new Promise((r) => server.close(r));
+    }
+  });
+});
+
+describe("shutdown", () => {
+  it("on SIGTERM, stops the server, closes every live engine, then exits 0", async () => {
+    const engines = new FakeEngines();
+    const proc = fakeProcess();
+    const { server } = await start({ PORT: "0", HOST: "127.0.0.1" }, { createEngine: engines.factory, proc });
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    expect((await post(base, { color: "black", strength: 1400 })).status).toBe(201);
+    expect(engines.live).toBe(1);
+    proc.emit("SIGTERM");
+    await vi.waitFor(() => expect(proc.exit).toHaveBeenCalledWith(0));
+    expect(engines.live).toBe(0);
+    expect(server.listening).toBe(false);
+  });
+});
