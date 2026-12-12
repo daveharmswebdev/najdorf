@@ -1,1 +1,3 @@
 {"ts":"2026-12-10T21:26:31.759Z","event":"bash_denied","agent_type":"coordinator","rule":"person-only","op":"accept"}
+{"ts":"2026-12-12T15:07:46.543Z","event":"dispatch","subagent_type":"claude-code-guide","description":"Check ask rules in auto mode","spoke":false}
+{"ts":"2026-12-12T15:07:46.835Z","event":"agent_complete","subagent_type":"claude-code-guide","agent_id":"a8100e87736e8a329","status":"async_launched"}
