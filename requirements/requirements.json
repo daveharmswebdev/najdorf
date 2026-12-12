@@ -2506,6 +2506,63 @@
           "accepted": "2026-12-12"
         }
       ]
+    },
+    {
+      "id": "FR-33",
+      "kind": "functional",
+      "text": "The app keeps one glossary of the chess terms it and its promises use (such as key moment, deviation, missed opportunity, blunder, out of book, material balance, abandoned game), each with a short plain-language definition, and the player can read it. Requirements, the page and the tutor use the glossary's words in the glossary's sense.",
+      "lifecycle": "accepted",
+      "history": [
+        {
+          "version": 1,
+          "date": "2026-12-12",
+          "change": "added",
+          "accepted": "2026-12-12"
+        }
+      ],
+      "title": "Chess glossary",
+      "section": "fr-coaching-during-the-game",
+      "sources": [
+        "BR-2",
+        "BR-6"
+      ],
+      "client": {
+        "group": "Coaching during the game",
+        "label": "Chess words explained in one place, used the same way everywhere",
+        "text_sha": "ddc25a7d"
+      },
+      "criteria": [
+        {
+          "id": "FR-33.a",
+          "text": "The glossary is one versioned file in the repository; each entry has a term, a plain-language definition of at most two sentences, and the requirement IDs that rely on it.",
+          "lifecycle": "accepted",
+          "accepted": "2026-12-12"
+        },
+        {
+          "id": "FR-33.b",
+          "text": "A check run in CI fails when a glossary entry names a requirement that does not exist or is retired, or when an accepted requirement marks a term in bold that the glossary does not define.",
+          "lifecycle": "accepted",
+          "accepted": "2026-12-12"
+        },
+        {
+          "id": "FR-33.c",
+          "text": "A definition that depends on a number the app is configured with (such as the 150-centipawn key-moment threshold) shows the configured value, read from the app's config, not a copy typed into the definition.",
+          "lifecycle": "accepted",
+          "accepted": "2026-12-12"
+        },
+        {
+          "id": "FR-33.d",
+          "text": "The player can open a glossary page in the app that lists every term with its definition.",
+          "lifecycle": "accepted",
+          "accepted": "2026-12-12"
+        },
+        {
+          "id": "FR-33.e",
+          "text": "A glossary term in a tutor message or a page label can be opened to show its definition.",
+          "lifecycle": "accepted",
+          "accepted": "2026-12-12"
+        }
+      ]
     }
   ],
   "events": [
@@ -2534,6 +2591,21 @@
       "by": "Dave Harms",
       "via": "approval-prompt",
       "note": "client wording confirmed"
+    },
+    {
+      "date": "2026-12-12",
+      "command": "accept",
+      "id": "FR-33",
+      "by": "Dave Harms",
+      "via": "approval-prompt",
+      "note": "client wording not confirmed"
+    },
+    {
+      "date": "2026-12-12",
+      "command": "stamp",
+      "id": "FR-33",
+      "by": "Dave Harms",
+      "via": "approval-prompt"
     }
   ]
 }

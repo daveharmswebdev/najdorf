@@ -331,6 +331,22 @@ Tutor text that leaves the panel is kept as a **note on the move it was about**:
   - **FR-25.e** On a wide screen, notes show in a third column of the move list, shortened with a "more" control; on a narrow screen, a move with a note has a quote button that opens the note under that move.
 - **History:** v1 2026-11-15 added (A6)
 
+<a id="FR-33"></a>
+#### FR-33 · Chess glossary
+
+The app keeps one glossary of the chess terms it and its promises use (such as key moment, deviation, missed opportunity, blunder, out of book, material balance, abandoned game), each with a short plain-language definition, and the player can read it. Requirements, the page and the tutor use the glossary's words in the glossary's sense.
+
+- **Lifecycle:** accepted
+- **Sources:** [BR-2](#BR-2), [BR-6](#BR-6)
+- **Client wording:** “Chess words explained in one place, used the same way everywhere” (Coaching during the game)
+- **Acceptance criteria:**
+  - **FR-33.a** The glossary is one versioned file in the repository; each entry has a term, a plain-language definition of at most two sentences, and the requirement IDs that rely on it.
+  - **FR-33.b** A check run in CI fails when a glossary entry names a requirement that does not exist or is retired, or when an accepted requirement marks a term in bold that the glossary does not define.
+  - **FR-33.c** A definition that depends on a number the app is configured with (such as the 150-centipawn key-moment threshold) shows the configured value, read from the app's config, not a copy typed into the definition.
+  - **FR-33.d** The player can open a glossary page in the app that lists every term with its definition.
+  - **FR-33.e** A glossary term in a tutor message or a page label can be opened to show its definition.
+- **History:** v1 2026-12-12 added
+
 <a id="fr-ask-anything-chat"></a>
 ### Ask-anything chat
 
@@ -943,11 +959,11 @@ Generated from each requirement's sources, followed all the way up: a requiremen
 | Business | Functional | Non-functional | Infrastructure |
 |---|---|---|---|
 | [BR-1](#BR-1) Handle deviations | [FR-1](#FR-1), [FR-2](#FR-2), [FR-3](#FR-3), [FR-5](#FR-5), [FR-20](#FR-20), [FR-6](#FR-6), [FR-9](#FR-9), [FR-11](#FR-11), [FR-24](#FR-24), [FR-25](#FR-25), [FR-13](#FR-13), [FR-14](#FR-14), [FR-18](#FR-18), [FR-19](#FR-19), [FR-28](#FR-28) | [NFR-1](#NFR-1), [NFR-2](#NFR-2), [NFR-3](#NFR-3), [NFR-9](#NFR-9), [NFR-14](#NFR-14) | [IR-2](#IR-2), [IR-3](#IR-3), [IR-4](#IR-4), [IR-5](#IR-5), [IR-7](#IR-7), [IR-8](#IR-8), [IR-10](#IR-10) |
-| [BR-2](#BR-2) Build understanding | [FR-4](#FR-4), [FR-7](#FR-7), [FR-8](#FR-8), [FR-12](#FR-12), [FR-24](#FR-24), [FR-25](#FR-25), [FR-21](#FR-21), [FR-22](#FR-22), [FR-23](#FR-23) | [NFR-7](#NFR-7) | [IR-4](#IR-4) |
+| [BR-2](#BR-2) Build understanding | [FR-4](#FR-4), [FR-7](#FR-7), [FR-8](#FR-8), [FR-12](#FR-12), [FR-24](#FR-24), [FR-25](#FR-25), [FR-21](#FR-21), [FR-22](#FR-22), [FR-23](#FR-23), [FR-33](#FR-33) | [NFR-7](#NFR-7) | [IR-4](#IR-4) |
 | [BR-3](#BR-3) Claude + engine, exam prep | [FR-10](#FR-10), [FR-15](#FR-15), [FR-16](#FR-16), [FR-17](#FR-17), [FR-18](#FR-18), [FR-21](#FR-21), [FR-23](#FR-23) | [NFR-6](#NFR-6), [NFR-8](#NFR-8), [NFR-10](#NFR-10), [NFR-12](#NFR-12), [NFR-13](#NFR-13), [NFR-17](#NFR-17) | [IR-1](#IR-1), [IR-2](#IR-2), [IR-7](#IR-7), [IR-8](#IR-8), [IR-9](#IR-9), [IR-10](#IR-10), [IR-11](#IR-11) |
 | [BR-4](#BR-4) Cost | [FR-6](#FR-6), [FR-7](#FR-7), [FR-28](#FR-28), [FR-29](#FR-29) | [NFR-4](#NFR-4), [NFR-5](#NFR-5), [NFR-9](#NFR-9) | [IR-3](#IR-3), [IR-6](#IR-6), [IR-7](#IR-7), [IR-10](#IR-10) |
 | [BR-5](#BR-5) Fair play | — | [NFR-11](#NFR-11), [NFR-15](#NFR-15), [NFR-17](#NFR-17) | [IR-11](#IR-11) |
-| [BR-6](#BR-6) Client transparency | [FR-26](#FR-26), [FR-27](#FR-27), [FR-28](#FR-28), [FR-29](#FR-29), [FR-30](#FR-30), [FR-31](#FR-31), [FR-32](#FR-32) | [NFR-15](#NFR-15), [NFR-16](#NFR-16), [NFR-18](#NFR-18) | [IR-10](#IR-10) |
+| [BR-6](#BR-6) Client transparency | [FR-26](#FR-26), [FR-27](#FR-27), [FR-28](#FR-28), [FR-29](#FR-29), [FR-30](#FR-30), [FR-31](#FR-31), [FR-32](#FR-32), [FR-33](#FR-33) | [NFR-15](#NFR-15), [NFR-16](#NFR-16), [NFR-18](#NFR-18) | [IR-10](#IR-10) |
 
 <a id="event-labels"></a>
 ## Dashboard event labels

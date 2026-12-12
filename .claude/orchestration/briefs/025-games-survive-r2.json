@@ -1,0 +1,36 @@
+{
+  "brief_id": "025-games-survive-r2",
+  "agent": "app-agent",
+  "issue": 24,
+  "base_sha": "b017666",
+  "scratch_dir": "/private/tmp/claude-501/s/418142188322/scratchpad/025-games-survive-r2",
+  "objective": "Round 2 of issue #24 on your branch (base b017666): fix the reviewer findings from review 024. (1) MAJOR, app.js:195-199: a failed abandon request is swallowed and toAbandon cleared anyway, so the old game stays playing forever and is never saved as PGN. Keep the pending abandon until the abandon call succeeds or the server answers 404 or 409; retry it before the next create; never create the new game while the abandon is still unconfirmed for any reason other than 404/409 (show the reconnecting/error message instead). (2) Make app.js wiring provable without regexes over its source: move the page controller decisions into pure, importable functions in board.js (or a new public module) that take injected effects, e.g. openGame({ fetchFn, sleep, location, onReconnecting, showStart, showGame, showError }) and startNewGame({ fetchFn, pendingAbandon, ... }), have app.js call them with the real DOM effects, and replace the source-regex tests in persistence.test.ts (:432, :445-448, :457-464) with behavioural tests of these functions: on load from /games/<id> the game is fetched and shown; unreachable → onReconnecting called with the reconnecting text, then the game shown when it comes back; 404 → showStart; saved games show their comments through the same path. Keep at most one smoke test that app.js imports and calls them. (3) Opening a game that gets a 500 must not leave a blank page: treat 5xx other than 502/503/504 as retryable too (keep retrying with the same backoff and say so), or show the start form with the error — choose retry; 4xx other than 404 shows the error and the start form. (4) Test that shutdown closes the database (runtime.test.ts: after SIGTERM, the store is closed, e.g. a further store call throws or an isOpen flag is false). (5) PGN Termination: use standard values: \"normal\" for checkmate, stalemate and draws by rule, \"abandoned\" for abandoned games; update the FR-5.a tests. (6) resume() on startup loads only games that are on the bot's turn (a game on the player's turn is loaded lazily on its first request, as today); keep the NFR-14.c tests passing and add one that a playing game on the player's turn is not loaded at startup but still opens on request.",
+  "criteria": [
+    "NFR-14.a",
+    "NFR-14.b",
+    "NFR-14.c",
+    "NFR-14.d",
+    "NFR-14.e",
+    "FR-5.a",
+    "FR-5.c"
+  ],
+  "contract": "Your round 1 return was accepted by the coordinator (gate 341 green at b017666). The reviewer (024) found no blocking defects; verdicts: NFR-14.a/b/c and FR-5.a proven; NFR-14.d, NFR-14.e and FR-5.c proven in board.js and on the server but app.js wiring only weakly (regex over source). Quoted findings: app.js:195-199 `if (toAbandon) { await api(fetchFn, \"POST\", `/api/games/${encodeURIComponent(toAbandon)}/abandon`).catch(() => undefined); toAbandon = null; }`; persistence.test.ts:461-463 regex checks (RECONNECTING also appears in app.js:129 so toContain passes without the onReconnecting wiring); games.ts:219 500 \"The game could not be read just now; please try again.\" with classify → refused and app.js:116-118 leaving #game and #start hidden; runtime.test.ts:59-69 SIGTERM test never checks the store; games.ts:280 `termination: s.status`; store.ts:147 SELECT playing with no bound and games.ts:560 resume loads every playing game. Still accepted by the coordinator, do not change: no render.yaml disk; takeback after mate reopens the game; no jsdom or any new dependency (test the extracted functions with plain stubs).",
+  "scope": [
+    "apps/**"
+  ],
+  "negative": [
+    "Do not edit files outside scope, docs, config, .github, root files or the lockfile.",
+    "No new dependencies (no jsdom).",
+    "Do not edit packages/**, .claude/**, requirements/**, render.yaml, root package.json, pnpm-lock.yaml or .github. If you need any of those changed, return failure out-of-scope-required naming the change.",
+    "Never acknowledge a move or message (respond 2xx) before it is committed to the database.",
+    "Do not start #21 (material strip aria-label)."
+  ],
+  "rubric": [
+    "Each fix has a test that fails without it (red then green): the abandon test simulates a failed abandon then a recovered server and asserts the old game ends abandoned with a PGN before the new one is created; behavioural tests replace the source-regex tests and keep their criterion tags ([NFR-14.d], [NFR-14.e], [FR-5.c]); the 500-on-open test asserts retry and a visible message; the shutdown test asserts the store is closed; the Termination test asserts \"normal\"; the resume test asserts a player-turn game is not loaded at startup yet opens on request.",
+    "pnpm test and pnpm typecheck clean from the repo root.",
+    "files_changed lists every file changed in b017666..your head. Commit message names #24 and the review.",
+    "In the return, for each evidence test, say in one line which breakage it would catch."
+  ],
+  "concurrency": "No other spoke runs in parallel.",
+  "round": 2
+}
