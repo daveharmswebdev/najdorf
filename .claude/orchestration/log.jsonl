@@ -3,3 +3,20 @@
 {"ts":"2026-12-12T15:07:46.835Z","event":"agent_complete","subagent_type":"claude-code-guide","agent_id":"a8100e87736e8a329","status":"async_launched"}
 {"ts":"2026-12-12T15:14:32.858Z","event":"bash_denied","agent_type":"coordinator","rule":"decision-form","op":"accept"}
 {"ts":"2026-12-12T15:15:45.660Z","event":"decision_requested","op":"accept"}
+{"ts":"2026-12-12T15:21:10.025Z","event":"dispatch","subagent_type":"checks-agent","brief_id":"001-slice-0-checks-r1","base_sha":"a461e2b","criteria":["NFR-18.a","NFR-18.b","NFR-18.c","NFR-16.a","NFR-12.a"],"spoke":true}
+{"ts":"2026-12-12T15:33:51.078Z","event":"dispatch","subagent_type":"checks-agent","brief_id":"001-slice-0-checks-r1","base_sha":"55a64f0","criteria":["NFR-18.a","NFR-18.b","NFR-18.c","NFR-16.a","NFR-12.a"],"spoke":true}
+{"ts":"2026-12-12T15:33:51.292Z","event":"agent_complete","subagent_type":"checks-agent","brief_id":"001-slice-0-checks-r1","agent_id":"a03204ee21b45d11b","status":"async_launched","contract":"pending"}
+{"ts":"2026-12-12T15:37:32.596Z","event":"bash_denied","agent_type":"checks-agent","rule":"requirements-files"}
+{"ts":"2026-12-12T15:38:30.982Z","event":"return_valid","agent_id":"a03204ee21b45d11b","agent_type":"checks-agent","via":"handback"}
+{"ts":"2026-12-12T15:38:40.216Z","event":"dispatch_denied","subagent_type":"reviewer","reason":"Dispatch to reviewer needs a rendered brief. Write .claude/orchestration/briefs/<id>.json and run: node --no-warnings .claude/hooks/delegation.ts render-brief <file>"}
+{"ts":"2026-12-12T15:39:21.183Z","event":"dispatch","subagent_type":"reviewer","brief_id":"002-review-slice-0-checks-r1","base_sha":"ad20acb","criteria":["NFR-18.a","NFR-18.b","NFR-18.c","NFR-16.a","NFR-12.a"],"spoke":true}
+{"ts":"2026-12-12T15:39:21.270Z","event":"agent_complete","subagent_type":"reviewer","brief_id":"002-review-slice-0-checks-r1","agent_id":"af890669578e993fa","status":"async_launched","contract":"pending"}
+{"ts":"2026-12-12T15:39:24.917Z","event":"coordinator_verdict","brief_id":"001-slice-0-checks-r1","agent":"checks-agent","verdict":"accepted","reason":"gate re-run green (172 tests, typecheck, req check, secrets); pending reviewer","tokens":70300,"duration_ms":279991}
+{"ts":"2026-12-12T15:41:25.738Z","event":"return_invalid","agent_id":"af890669578e993fa","agent_type":"reviewer","attempt":1,"errors":["/requirements/0: must have required property 'evidence'","/requirements/1: must have required property 'evidence'","/requirements/2: must have required property 'evidence'","/requirements/3: must have required property 'evidence'","/requirements/4: must have required property 'evidence'"]}
+{"ts":"2026-12-12T15:42:00.060Z","event":"return_valid","agent_id":"af890669578e993fa","agent_type":"reviewer","via":"handback"}
+{"ts":"2026-12-12T15:42:41.057Z","event":"coordinator_verdict","brief_id":"002-review-slice-0-checks-r1","agent":"reviewer","verdict":"re-delegated","reason":"1 major (tracked .env symlink/binary missed), 2 minor (placeholder exemption, case-sensitive ID) -> round 2 brief 003","tokens":58139,"duration_ms":158960}
+{"ts":"2026-12-12T15:43:44.791Z","event":"return_valid","agent_id":"a03204ee21b45d11b","agent_type":"checks-agent","via":"handback"}
+{"ts":"2026-12-12T15:44:14.365Z","event":"bash_denied","agent_type":"coordinator","rule":"requirements-files"}
+{"ts":"2026-12-12T15:45:56.061Z","event":"coordinator_verdict","brief_id":"003-slice-0-checks-r2","agent":"checks-agent","verdict":"accepted","reason":"gate green (174), diff read: three targeted fixes each with red-first tagged test","tokens":84953,"duration_ms":67313}
+{"ts":"2026-12-12T15:45:56.062Z","event":"shipped","issue":1,"pr":2}
+{"ts":"2026-12-12T18:03:00.960Z","event":"bash_denied","agent_type":"coordinator","rule":"requirements-files"}
