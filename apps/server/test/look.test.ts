@@ -20,7 +20,6 @@ const file = (rel: string): string => readFileSync(new URL(`../${rel}`, import.m
 const CSS = file("public/app.css");
 const SCRIPTS = ["public/app.js", "public/board.js"];
 const PAGE_SOURCES = ["src/server.ts", "src/promises.ts"];
-const THEMES: Theme[] = ["light", "dark"];
 
 let base = "";
 let close: () => Promise<void> = async () => {};
@@ -227,20 +226,14 @@ const DECORATIVE = new Set(["--border", "--border-strong", "--board-edge", "--sh
 
 describe("NFR-19.d: contrast computed from the tokens", () => {
   const tokens = readTokens(CSS);
-  for (const theme of THEMES) {
-    it(`[NFR-19.d] every text pair is at least 4.5:1 in the ${theme} theme`, () => {
-      const low = PAIRS.filter((p) => p.kind === "text")
-        .map((p) => ({ ...p, ratio: pairContrast(tokens[theme], p.fg, p.bg) }))
-        .filter((p) => p.ratio < 4.5);
-      expect(low).toEqual([]);
-    });
-    it(`[NFR-19.d] every non-text mark that carries meaning is at least 3:1 in the ${theme} theme`, () => {
-      const low = PAIRS.filter((p) => p.kind === "non-text")
-        .map((p) => ({ ...p, ratio: pairContrast(tokens[theme], p.fg, p.bg) }))
-        .filter((p) => p.ratio < 3);
-      expect(low).toEqual([]);
-    });
-  }
+  const below = (theme: Theme, kind: Kind, min: number) =>
+    PAIRS.filter((p) => p.kind === kind)
+      .map((p) => ({ ...p, ratio: pairContrast(tokens[theme], p.fg, p.bg) }))
+      .filter((p) => p.ratio < min);
+  it("[NFR-19.d] every text pair is at least 4.5:1 in the light theme", () => expect(below("light", "text", 4.5)).toEqual([]));
+  it("[NFR-19.d] every text pair is at least 4.5:1 in the dark theme", () => expect(below("dark", "text", 4.5)).toEqual([]));
+  it("[NFR-19.d] every non-text mark that carries meaning is at least 3:1 in the light theme", () => expect(below("light", "non-text", 3)).toEqual([]));
+  it("[NFR-19.d] every non-text mark that carries meaning is at least 3:1 in the dark theme", () => expect(below("dark", "non-text", 3)).toEqual([]));
 
   it("[NFR-19.d] the pairs cover every colour the stylesheet uses: text colours as text, marks as non-text, fills as backgrounds", () => {
     const { rest } = splitStylesheet(CSS);
