@@ -1,0 +1,29 @@
+{
+  "brief_id": "016-review-play-the-bot-r1",
+  "agent": "reviewer",
+  "issue": 6,
+  "base_sha": "a1e39e1",
+  "scratch_dir": "/private/tmp/claude-501/s/197051151567/scratchpad/016-review-play-the-bot-r1",
+  "objective": "Review the commit range 20bd16c..a1e39e1 (branch worktree-agent-aba5d43f9f684ee2a) produced by app-agent for brief 013-play-the-bot-r1 (issue #6, slice 1 part 2: the game, the board and the deploy). Return findings (blocking/major/minor, file:line, evidence) on: correctness bugs in apps/server/src/games.ts (move validation, bot reply, engine failure rollback, takeback for White and Black games and at game end, engine lifecycle: lazy creation, close on game end, 30-min idle, the 20-engine cap and whether a slot is ever leaked so the cap fills up and refuses all new games, concurrent requests on one game while the bot is thinking), apps/server/src/server.ts (routing, body size limits and JSON parsing of untrusted input, status codes, static file serving and path traversal, HTML escaping), apps/server/public/app.js (the board actually redraws from server state after a refused move, orientation for Black, promotion, ?game=<id> reopen) and main.ts (SIGTERM closes engines); whether each test tagged [FR-1.a], [FR-1.b], [FR-1.c], [FR-3.d], [FR-4.a], [FR-4.b], [FR-4.c], [NFR-13.a] really proves its criterion (would fail if the promise broke); criteria nothing covers; contract violations (files outside apps/** and render.yaml, new dependencies). Done means each criterion has a verdict: proven, weakly proven, or not proven.",
+  "criteria": [
+    "FR-1.a",
+    "FR-1.b",
+    "FR-1.c",
+    "FR-3.d",
+    "FR-4.a",
+    "FR-4.b",
+    "FR-4.c",
+    "NFR-13.a"
+  ],
+  "contract": "The implementation brief is .claude/orchestration/briefs/013-play-the-bot-r1.json at the main repo root. The spoke worktree is .claude/worktrees/agent-aba5d43f9f684ee2a; read files there or with git show a1e39e1:<path>. Coordinator measurements at a1e39e1: pnpm test 258 passed, typecheck clean, secrets scan clean, no stockfish process left after the run. Base commit 20bd16c (coordinator, not the spoke) added the server dependencies and the root start script. Accepted by the coordinator, do not report: games stay in memory until restart (slice 4 brings storage); the API refuses strength 1320 (only picker values are valid). The deployed instance is a single Render Starter (512 MB).",
+  "scope": [],
+  "negative": [
+    "Read-only: do not edit, commit, or run anything that writes to the repo."
+  ],
+  "rubric": [
+    "Every finding has file:line and evidence (a quote or a command output); no speculation.",
+    "Each of the eight criteria gets a verdict on its tagged tests."
+  ],
+  "concurrency": "None: issue #10 has landed; nothing else is in flight.",
+  "round": 1
+}

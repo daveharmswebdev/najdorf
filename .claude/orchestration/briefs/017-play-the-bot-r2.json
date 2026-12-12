@@ -1,0 +1,35 @@
+{
+  "brief_id": "017-play-the-bot-r2",
+  "agent": "app-agent",
+  "issue": 6,
+  "base_sha": "a1e39e1",
+  "scratch_dir": "/private/tmp/claude-501/s/197051151567/scratchpad/017-play-the-bot-r2",
+  "objective": "Round 2 of issue #6 on your own branch (worktree-agent-aba5d43f9f684ee2a, head a1e39e1). The reviewer (brief 016) found two major capacity problems and six minor points. Fix all of them; keep every existing tagged test passing. MAJOR 1 (engine memory): one WASM Stockfish process measures about 131 MB RSS, and the instance is a 512 MB Render Starter, so 20 live engines would get the instance killed. Change the engine cap default to 3, read from the environment variable MAX_ENGINES in main.ts (a positive integer; invalid or missing falls back to the default), and release an engine after 2 minutes without a bot move (ENGINE_IDLE_MS default 120000; also settable by env). bestMove takes a FEN, so an engine can be dropped and re-created lazily at the next bot move without losing anything. MAJOR 2 (slots held without engines): a game must take an engine slot only when the bot actually needs to move (when the engine is created), not in create(). If no slot is free when the bot must move, refuse with 503 and a plain one-line message, and leave the game exactly as it was before the request (roll back the player move; for a new Black game, refuse the create and do not store the game). Games without an engine hold no slot. No end-game endpoint is needed: New game in app.js is harmless once no slot is held between moves beyond the engine idle window. Also cap stored games at 1000 in memory, dropping the least recently used finished or idle game, so anonymous POSTs cannot grow memory without bound. MINOR 3: idle-release race (games.ts ~119): the queued release must re-check that the game is still idle when it runs (e.g. compare a last-touched timestamp or a generation counter), so a release queued behind an in-flight move does nothing. Test it with fake timers. MINOR 4: test the SIGTERM handler: a test that starts the server process with a game that has a live engine (a real or fake engine through a test hook is fine) and proves the engine is closed on SIGTERM, or extract the shutdown function from main.ts and test it directly with a fake Games so deleting the handler fails a test. MINOR 5: client tests without new dependencies: factor the client logic that matters for FR-4.a and FR-4.b into a small pure ES module in apps/server/public (e.g. a function that takes the API response and returns what to draw, and the move-submit flow that on a 4xx re-fetches GET /api/games/:id and draws that state) and test it from Vitest with a stub fetch. Add an [FR-4.a] test that a refused move leaves the drawn board equal to the server state before the move, and an [FR-4.b] test that the drawn move list shows every SAN in order with move numbers. Keep app.js working in the browser (plain ES module import, served by the static map). MINOR 6: add an [FR-4.c] test for the ordinary two-ply takeback in a Black game. MINOR 7: app.js: open the promotion dialog only when the pawn move to the last rank is to a square the pawn could legally reach (adjacent file capture or straight ahead), and ignore board clicks while the dialog is open. MINOR 8: server.ts readJson: collect Buffers, limit by bytes, decode once. Also update the stale render.yaml comment (the service now serves the game) and add MAX_ENGINES to render.yaml envVars with value \"3\" so the setting is visible.",
+  "criteria": [
+    "FR-1.a",
+    "FR-1.b",
+    "FR-1.c",
+    "FR-3.d",
+    "FR-4.a",
+    "FR-4.b",
+    "FR-4.c",
+    "NFR-13.a"
+  ],
+  "contract": "Coordinator measurements at a1e39e1: pnpm test 258 passed, typecheck clean, secrets scan clean, no stockfish left. Reviewer facts: one stockfish-19-lite-single.js process RSS 134144 KB after two bestMove calls (macOS). Reviewer verdicts at a1e39e1: FR-1.a, FR-1.b, FR-1.c, FR-3.d, NFR-13.a proven; FR-4.a weakly proven (client redraw untested); FR-4.b proven at the API only; FR-4.c proven but the Black two-ply takeback untested. No correctness bug in move validation, bot reply, engine-failure rollback or takeback; static serving uses a fixed map; body capped at 4096. Accepted, do not change: games stay in memory until restart (slice 4); the API refuses strength 1320. main has moved to 70ecde1 (issue #10, scripts/checks and the incident workflow only): do not rebase, the coordinator does that at landing.",
+  "scope": [
+    "apps/**",
+    "render.yaml"
+  ],
+  "negative": [
+    "Do not edit files outside scope, docs, config, .github, root files or the lockfile.",
+    "No new dependencies.",
+    "Do not edit packages/engine, root package.json, pnpm-lock.yaml, .github or anything outside apps/** and render.yaml. No new dependencies (no jsdom): client tests use a stub fetch and pure functions."
+  ],
+  "rubric": [
+    "Tests first (red then green) for each fix: the slot taken only when the engine is created (20 White games created with no bot move hold no slot); the cap from MAX_ENGINES; 503 and an unchanged game when no slot is free at a bot move; LRU cap on stored games; the idle race with fake timers; shutdown closes engines; the client FR-4.a and FR-4.b tests; the Black two-ply FR-4.c test. Every tagged test must fail if its criterion broke.",
+    "pnpm test and pnpm typecheck clean from the repo root; node --no-warnings scripts/checks/secrets.ts exits 0; no stockfish process left after the run.",
+    "files_changed lists every file changed in a1e39e1..your head. Commit message names the criteria and #6. In the return, for each new evidence test, say in one line which breakage it would catch."
+  ],
+  "concurrency": "None: nothing else is in flight.",
+  "round": 2
+}

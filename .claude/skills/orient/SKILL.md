@@ -14,7 +14,7 @@ label, comment, commit or push, and never change requirements.
 
 Promises not yet proven: !`node --no-warnings .claude/scripts/unproven.ts`
 
-Waiting for Dave, and the file's health: !`pnpm -s req check 2>&1`
+Waiting for Dave, and the file's health: !`pnpm req check 2>&1`
 
 Branch and position: !`git status -sb --ahead-behind`
 

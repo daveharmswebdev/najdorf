@@ -1,0 +1,33 @@
+{
+  "brief_id": "012-incident-check-fixes-r1",
+  "agent": "checks-agent",
+  "issue": 10,
+  "base_sha": "6df8a6d",
+  "scratch_dir": "/private/tmp/claude-501/s/197051151567/scratchpad/012-incident-check-fixes-r1",
+  "objective": "Issue #10 (chore, follow-up to #8; Implements: none): fix three minor reviewer findings in the incident write-up check. (1) scripts/checks/incident.ts: headings inside fenced code blocks (``` or ~~~, any length >= 3, closed by a matching fence) must not count as sections, because GitHub renders them as code: strip fenced blocks before matching headings, the same way HTML comments are stripped now. (2) scripts/checks/incident.ts around line 47: a section whose only content is subheadings (e.g. `### TBD`) must count as empty: require at least one non-blank line that is not a heading. (3) .github/workflows/incident.yml: a failing opened/edited/labeled event must not pile up comments. Keep exactly one bot comment per issue, identified by a hidden marker line (e.g. `<!-- incident-check -->`) at the top of its body: find an existing comment carrying the marker and edit it (gh api PATCH /repos/{owner}/{repo}/issues/comments/{id}), else create it. When the check later passes, edit that marker comment to say the write-up is now complete (if one exists) rather than leaving a stale failure. Concurrency group stays per issue.",
+  "criteria": [],
+  "contract": "Premises checked by the coordinator at base 6df8a6d: pnpm test 237 passed, pnpm typecheck clean. Existing tests live in scripts/checks/test/incident.test.ts; they are named [NFR-16.b] …, which is already proven. This issue implements no criterion, so the brief names none and the return requirements block may be empty; new tests may still carry the [NFR-16.b] tag like their neighbours in that file, provided each would fail if the check regressed. The workflow change cannot be run locally: keep the comment logic in a small, readable shell step using gh api with the job token (permissions issues: write is already granted); if you factor the marker/edit decision into scripts/checks so it can be unit-tested, do so. The message line printed by incident.ts must not change for existing cases.",
+  "contract_files": [
+    "scripts/checks/incident.ts",
+    ".github/workflows/incident.yml"
+  ],
+  "scope": [
+    "packages/requirements/**",
+    "scripts/checks/**",
+    "scripts/tsconfig.json",
+    ".github/workflows/ci.yml",
+    ".github/workflows/incident.yml",
+    ".github/ISSUE_TEMPLATE/**"
+  ],
+  "negative": [
+    "Do not edit files outside scope, docs, config, .github, root files or the lockfile.",
+    "No new dependencies."
+  ],
+  "rubric": [
+    "Tests first (red then green) in scripts/checks/test/incident.test.ts: a write-up whose sections exist only inside a fenced code block fails as missing; a section holding only `### TBD` fails as empty; a section with a subheading followed by real text passes; HTML-comment and existing cases still behave as before.",
+    "pnpm test and pnpm typecheck clean from the repo root.",
+    "files_changed lists every file changed in 6df8a6d..your head. Commit message names the criteria and #10."
+  ],
+  "concurrency": "One other spoke runs in parallel: app-agent on issue #6 (apps/**, apps/server/package.json, render.yaml). No overlap with your scope; do not touch the lockfile or root package.json.",
+  "round": 1
+}
