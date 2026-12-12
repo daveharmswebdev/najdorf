@@ -93,10 +93,10 @@ describe("real WASM Stockfish", () => {
     expect(a).toEqual(b);
   }, 120_000);
 
-  for (const strength of [500, 1320, 2500]) {
-    it(`[NFR-3.a] at ${strength}, bestMove resolves in under 2000 ms from three fixed positions`, async () => {
-      const engine = await createEngine({ seed: 5 });
-      open.push(engine);
+  it("[NFR-3.a] at 500, 1320 and 2500, bestMove resolves in under 2000 ms from three fixed positions", async () => {
+    const engine = await createEngine({ seed: 5 });
+    open.push(engine);
+    for (const strength of [500, 1320, 2500]) {
       for (const fen of [POSITIONS.opening, POSITIONS.middlegame, POSITIONS.promotion]) {
         const started = performance.now();
         const move = await engine.bestMove(fen, strength);
@@ -104,6 +104,6 @@ describe("real WASM Stockfish", () => {
         expect(isLegal(fen, move.uci)).toBe(true);
         expect(elapsed, `${strength} ${fen}: ${elapsed.toFixed(0)} ms`).toBeLessThan(2000);
       }
-    }, 30_000);
-  }
+    }
+  }, 60_000);
 });

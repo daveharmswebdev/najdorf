@@ -37,33 +37,35 @@ describe("constants", () => {
 });
 
 describe("strength settings sent to the engine", () => {
-  for (const strength of [1320, 1400, 1800, 2500]) {
-    it(`[FR-3.b] at ${strength} the engine is told UCI_LimitStrength true and UCI_Elo ${strength} before go`, async () => {
-      const { engine, fake } = await fakeEngine([{ bestmove: "e2e4" }]);
+  it("[FR-3.b] at 1320, 1400, 1800 and 2500 the engine is told UCI_LimitStrength true and UCI_Elo equal to the strength before go", async () => {
+    const strengths = [1320, 1400, 1800, 2500];
+    const { engine, fake } = await fakeEngine([{ bestmove: "e2e4" }]);
+    for (const [n, strength] of strengths.entries()) {
       await engine.bestMove(START, strength);
-      const lines = fake.linesForSearch(0);
+      const lines = fake.linesForSearch(n);
       const go = lines.length - 1;
       expect(lines[go]).toMatch(/^go /);
       const limit = lines.lastIndexOf("setoption name UCI_LimitStrength value true");
       const elo = lines.lastIndexOf(`setoption name UCI_Elo value ${strength}`);
-      expect(limit).toBeGreaterThanOrEqual(0);
-      expect(elo).toBeGreaterThanOrEqual(0);
+      expect(limit, `${strength}: LimitStrength true`).toBeGreaterThanOrEqual(0);
+      expect(elo, `${strength}: UCI_Elo ${strength}`).toBeGreaterThanOrEqual(0);
       expect(limit).toBeLessThan(go);
       expect(elo).toBeLessThan(go);
       expect(lines).not.toContain("setoption name UCI_LimitStrength value false");
-    });
-  }
+      expect(lines.filter((l) => l.startsWith("setoption name UCI_Elo "))).toEqual([`setoption name UCI_Elo value ${strength}`]);
+    }
+  });
 
-  for (const strength of [500, 800, 1300]) {
-    it(`[FR-3.b] at ${strength} no UCI_Elo is set and UCI_LimitStrength is false`, async () => {
-      const { engine, fake } = await fakeEngine([START_CANDIDATES]);
+  it("[FR-3.b] at 1300 and below no UCI_Elo is set and UCI_LimitStrength is false", async () => {
+    const { engine, fake } = await fakeEngine([START_CANDIDATES]);
+    for (let strength = 500, n = 0; strength <= 1300; strength += 100, n++) {
       await engine.bestMove(START, strength);
-      const lines = fake.linesForSearch(0);
-      expect(lines.some((l) => l.startsWith("setoption name UCI_Elo "))).toBe(false);
+      const lines = fake.linesForSearch(n);
+      expect(lines.some((l) => l.startsWith("setoption name UCI_Elo ")), `${strength}: no UCI_Elo`).toBe(false);
       expect(lines).not.toContain("setoption name UCI_LimitStrength value true");
       expect(lines).toContain("setoption name UCI_LimitStrength value false");
-    });
-  }
+    }
+  });
 
   it("[FR-3.b] switching from a limited strength to below 1320 turns UCI_LimitStrength off again", async () => {
     const { engine, fake } = await fakeEngine([START_CANDIDATES]);
