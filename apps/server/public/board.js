@@ -27,7 +27,23 @@ export function moveRows(moves) {
   return rows;
 }
 
-/** What to draw for a game state: the 64 squares in display order (oriented to the player), the move rows, the status line. */
+/**
+ * What each side's material strip shows (FR-20), oriented like the board: the player's side at the
+ * bottom, the opponent's at the top. A side's strip holds the pieces it captured, as FEN letters in
+ * the captured pieces' colour (White's captures are Black's pieces, so lowercase), and "+N" only
+ * for the side that is ahead; equal material shows no number.
+ */
+export function materialView(material, color) {
+  const strip = (side) => ({
+    side,
+    pieces: material.captured[side].map((p) => (side === "white" ? p.toLowerCase() : p.toUpperCase())),
+    balance: material.balance.leader === side && material.balance.pawns > 0 ? `+${material.balance.pawns}` : "",
+  });
+  const other = color === "white" ? "black" : "white";
+  return { top: strip(other), bottom: strip(color) };
+}
+
+/** What to draw for a game state: the 64 squares in display order (oriented to the player), the move rows, the status line, the material strips. */
 export function view(state) {
   const pieces = piecesFrom(state.fen);
   const ranks = state.color === "white" ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8];
@@ -52,7 +68,7 @@ export function view(state) {
   } else if (state.turn === state.color) {
     message = "Your move.";
   }
-  return { squares, moveRows: moveRows(state.moves), message };
+  return { squares, moveRows: moveRows(state.moves), message, material: materialView(state.material, state.color) };
 }
 
 const isWhite = (piece) => piece === piece.toUpperCase();

@@ -9,6 +9,21 @@ export interface GameView {
   status: "playing" | "checkmate" | "stalemate" | "draw";
   result: "1-0" | "0-1" | "1/2-1/2" | null;
   lastMove: { from: string; to: string } | null;
+  material: {
+    captured: { white: PieceLetter[]; black: PieceLetter[] };
+    balance: { leader: "white" | "black" | null; pawns: number };
+  };
+}
+export type PieceLetter = "p" | "n" | "b" | "r" | "q";
+/** One side's material strip: the captured pieces as FEN letters (in the captured pieces' colour), and "+N" or "". */
+export interface MaterialStrip {
+  side: "white" | "black";
+  pieces: string[];
+  balance: string;
+}
+export interface MaterialView {
+  top: MaterialStrip;
+  bottom: MaterialStrip;
 }
 export interface SquareView {
   square: string;
@@ -19,7 +34,8 @@ export interface SquareView {
 export type FetchLike = (path: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<Response>;
 export function piecesFrom(fen: string): Record<string, string>;
 export function moveRows(moves: string[]): string[];
-export function view(state: GameView): { squares: SquareView[]; moveRows: string[]; message: string };
+export function materialView(material: GameView["material"], color: "white" | "black"): MaterialView;
+export function view(state: GameView): { squares: SquareView[]; moveRows: string[]; message: string; material: MaterialView };
 export function isPromotion(pieces: Record<string, string>, from: string, to: string): boolean;
 export function api(fetchFn: FetchLike, method: string, path: string, body?: unknown): Promise<GameView>;
 export function submit(

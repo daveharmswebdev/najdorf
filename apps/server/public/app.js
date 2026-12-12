@@ -1,7 +1,7 @@
 // The game page (#6). Plain ES module, no build step. The server decides everything: legality,
 // the position and the move list. This script draws the state the API returns (through board.js)
 // and sends the player's clicks; after every request it redraws from the server's answer.
-import { api, isPromotion, piecesFrom, submit, view } from "/board.js";
+import { api, isPromotion, materialView, piecesFrom, submit, view } from "/board.js";
 
 const $ = (id) => document.getElementById(id);
 const form = $("start");
@@ -12,6 +12,8 @@ const infoEl = $("info");
 const messageEl = $("message");
 const promotionEl = $("promotion");
 const takebackButton = $("takeback");
+const materialTopEl = $("material-top");
+const materialBottomEl = $("material-bottom");
 
 const GLYPHS = { K: "♔", Q: "♕", R: "♖", B: "♗", N: "♘", P: "♙", k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
 
@@ -45,6 +47,21 @@ function drawBoard() {
   }
 }
 
+/** The material strips (FR-20): each side's captures and, for the side ahead, "+N". */
+function drawMaterial() {
+  const strips = materialView(game.material, game.color);
+  for (const [el, strip] of [[materialTopEl, strips.top], [materialBottomEl, strips.bottom]]) {
+    const pieces = document.createElement("span");
+    pieces.className = "captured";
+    pieces.textContent = strip.pieces.map((p) => GLYPHS[p]).join("");
+    const balance = document.createElement("span");
+    balance.className = "balance";
+    balance.textContent = strip.balance;
+    el.replaceChildren(pieces, balance);
+    el.setAttribute("aria-label", `${strip.side === "white" ? "White" : "Black"} captured ${strip.pieces.join(" ") || "nothing"}${strip.balance ? `, ${strip.balance}` : ""}`);
+  }
+}
+
 function render(state) {
   game = state;
   selected = null;
@@ -58,6 +75,7 @@ function render(state) {
   const label = form.strength.querySelector(`option[value="${game.strength}"]`)?.textContent ?? String(game.strength);
   infoEl.textContent = `You play ${side} against the bot at ${label}.`;
   drawBoard();
+  drawMaterial();
   movesEl.replaceChildren(
     ...drawn.moveRows.map((row) => {
       const li = document.createElement("li");
