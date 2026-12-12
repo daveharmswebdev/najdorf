@@ -1,0 +1,28 @@
+{
+  "brief_id": "024-review-games-survive-r1",
+  "agent": "reviewer",
+  "issue": 24,
+  "base_sha": "b017666",
+  "scratch_dir": "/private/tmp/claude-501/s/418142188322/scratchpad/024-review-games-survive-r1",
+  "objective": "Review the commit range 2185e81..b017666 (branch worktree-agent-a676f8daabfca81dd) produced by app-agent for brief 023-games-survive-r1 (issue #24, slice 4: games survive and are saved, SQLite via node:sqlite). Return findings (blocking/major/minor, file:line, evidence) on: correctness of apps/server/src/store.ts (schema, transactions, WAL/synchronous, close), games.ts (every create/move+bot reply/takeback/abandon/message persisted before return; rollback of memory on write failure; reload from store by replay incl. games started from a FEN; maxGames eviction never loses a game; resume() on startup and its engine use; status/result of abandoned games; races between serial queue and resume), pgn.ts (Seven Tag Roster, Result, Termination, SetUp/FEN), runtime.ts (DATA_DIR resolution, resume after listen, shutdown closes the db), server.ts (new routes: /games, /games/<id>, ?game= redirect, /api/games/:id/abandon, /api/games/:id/pgn; HTML escaping of anything stored; id validation), board.js/app.js (classify, loadGame backoff without limit, start form only on 404, abandon before new game, comments rendering safely); whether each test tagged [NFR-14.a..e], [FR-5.a], [FR-5.c] really proves its criterion (would fail if the promise broke); criteria nothing covers; contract violations (files outside apps/**, new dependencies, render.yaml touched, player text in logs, tests writing into the checkout). Done means each criterion has a verdict: proven, weakly proven, or not proven.",
+  "criteria": [
+    "NFR-14.a",
+    "NFR-14.b",
+    "NFR-14.c",
+    "NFR-14.d",
+    "NFR-14.e",
+    "FR-5.a",
+    "FR-5.c"
+  ],
+  "contract": "The implementation brief is .claude/orchestration/briefs/023-games-survive-r1.json at the main repo root. The spoke worktree is .claude/worktrees/agent-a676f8daabfca81dd; read files there or with git show b017666:<path>. Coordinator measurements at b017666: pnpm test 341 passed (28 files), typecheck clean. Accepted by the coordinator, do not report: render.yaml has no persistent disk, so a Render redeploy loses the file until Dave attaches one (his decision; redeploy is proven by reopening the same file in tests); takeback after mate reopens the game and drops its PGN (FR-4.c requires the takeback); the NFR-14.c startup test seeds a bot-turn game directly through the store; there is no tutor or chat yet, so messages are proven through games.addMessage; styling.",
+  "scope": [],
+  "negative": [
+    "Read-only: do not edit, commit, or run anything that writes to the repo."
+  ],
+  "rubric": [
+    "Every finding has file:line and evidence (a quote or a command output); no speculation.",
+    "Each of the seven criteria gets a verdict on its tagged tests."
+  ],
+  "concurrency": "None: nothing else is in flight.",
+  "round": 1
+}
