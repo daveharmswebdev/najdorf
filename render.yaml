@@ -11,12 +11,12 @@ services:
     startCommand: pnpm --filter @najdorf/server start
     healthCheckPath: /api/health
     autoDeployTrigger: checksPass
-    # Commits that touch only files the running app never reads don't redeploy.
+    # Commits that touch only files the running app never reads don't redeploy. The app reads
+    # requirements/ (the promise board at /promises, #18), so a decision recorded there redeploys.
     buildFilter:
       ignoredPaths:
         - docs/**
         - .claude/**
-        - requirements/**
         - CLAUDE.md
         - README.md
     envVars:

@@ -14,9 +14,9 @@ const post = (base: string, body: unknown) =>
 
 describe("configuration", () => {
   it("reads the engine cap and idle time from MAX_ENGINES and ENGINE_IDLE_MS, falling back to 3 and 2 minutes", () => {
-    expect(readConfig({})).toMatchObject({ port: 3000, host: "0.0.0.0", version: "dev", maxEngines: 3, engineIdleMs: 120_000 });
+    expect(readConfig({})).toMatchObject({ port: 3000, host: "0.0.0.0", version: "dev", commit: null, maxEngines: 3, engineIdleMs: 120_000 });
     expect(readConfig({ MAX_ENGINES: "5", ENGINE_IDLE_MS: "60000", PORT: "8080", HOST: "127.0.0.1", RENDER_GIT_COMMIT: "0123456789abc" }))
-      .toEqual({ port: 8080, host: "127.0.0.1", version: "0123456", maxEngines: 5, engineIdleMs: 60_000 });
+      .toEqual({ port: 8080, host: "127.0.0.1", version: "0123456", commit: "0123456789abc", maxEngines: 5, engineIdleMs: 60_000 });
     for (const bad of ["", "0", "-2", "2.5", "three", "1e3x"]) {
       expect(readConfig({ MAX_ENGINES: bad, ENGINE_IDLE_MS: bad }), bad).toMatchObject({ maxEngines: 3, engineIdleMs: 120_000 });
     }
