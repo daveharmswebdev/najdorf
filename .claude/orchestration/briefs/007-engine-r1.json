@@ -1,0 +1,34 @@
+{
+  "brief_id": "007-engine-r1",
+  "agent": "engine-agent",
+  "issue": 7,
+  "base_sha": "22d147b",
+  "scratch_dir": "/private/tmp/claude-501/s/120828756712/scratchpad/007-engine-r1",
+  "objective": "Build packages/engine: the one Engine the game will use to choose the bot's move. Export from packages/engine/src/index.ts: `createEngine(options?: { path?: string; seed?: number; movetimeMs?: number }): Promise<Engine>` and `interface Engine { bestMove(fen: string, strength: number): Promise<{ uci: string; san: string }>; close(): Promise<void> }`, plus `MIN_STRENGTH = 500`, `MAX_STRENGTH = 2500`, `STRENGTH_STEP = 100`, `UCI_ELO_FLOOR = 1320`. One Engine = one Stockfish process (IR-3: one per active game); calls to bestMove on the same Engine are queued so only one search runs at a time. The process is the native binary at `options.path ?? process.env.STOCKFISH_PATH` when set, else the npm WASM lite single-threaded build run as `node <findEngine(\"lite-single\")>` (IR-2); callers never see which. Strength outside 500..2500 or not a multiple of 100 throws a RangeError. At 1320 and above: `setoption name UCI_LimitStrength value true` and `setoption name UCI_Elo value <strength>` before the search (FR-3.b). Below 1320: UCI_LimitStrength false and a code-controlled weakening: ask for several candidate lines (MultiPV) and pick one of the engine's candidates with a seeded PRNG, choosing worse candidates more often at lower strength (FR-3.c; the exact curve is yours: keep it monotonic and document it in a comment). Before bestMove returns, the move is checked against chess.js's legal moves for the FEN; an engine move that is not legal, or (below 1320) not among the candidates the engine returned for that search, is never returned: bestMove rejects with an Error instead. A position with no legal moves rejects. close() sends quit, kills the process if it has not exited within 1 s, and resolves; tests leave no processes behind. Done: tagged tests prove FR-3.b, FR-3.c and NFR-3.a as the rubric says.",
+  "criteria": [
+    "FR-3.b",
+    "FR-3.c",
+    "NFR-3.a"
+  ],
+  "contract": "Premises checked by the coordinator at base 22d147b (branch issue-7-engine):\n- packages/engine exists as a skeleton: package.json (verbatim below; dependencies stockfish 19.0.2 and chess.js 1.4.0, already installed and in pnpm-lock.yaml), tsconfig.json extending ../../tsconfig.base.json with include [\"src\",\"test\"], and src/index.ts holding `export {};`. Root vitest picks up packages/*/test/**/*.test.ts. `pnpm test`: 188 passed; `pnpm typecheck` clean (it runs `tsc --noEmit` in packages/engine).\n- TypeScript runs by Node 24 type stripping: imports between .ts files carry the .ts extension; no enums or parameter properties (erasableSyntaxOnly); strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes.\n- stockfish is CommonJS: `createRequire(import.meta.url)(\"stockfish\").findEngine(\"lite-single\")` returns the absolute path of bin/stockfish-19-lite-single.js. Measured: piping `uci`, `setoption name UCI_LimitStrength value true`, `setoption name UCI_Elo value 1400`, `isready`, `position startpos`, `go movetime 300` into `node <that path>` prints `option name UCI_Elo type spin default 1320 min 1320 max 3190`, `readyok`, then `bestmove e2e3 ponder e7e6`; peak RSS 138 MB. So the WASM build is a plain UCI process over stdin/stdout, like the native binary. No native binary is installed here or in CI: tests run the WASM build; cover the STOCKFISH_PATH branch with a unit test (that the path is chosen), not a real native run.\n- The old app's engine is a read-only reference you may read: /Users/daveharms/personal-workspace/chess-tutor/packages/engine/src/ (transport.ts spawns a UCI process; uci-client.ts and uci-parser.ts parse info/bestmove lines with multipv). Do not edit anything there.\n- Put the process behind a small Transport (send a line, receive lines, exit, close) so unit tests can inject a recording fake; the real-engine tests use the real process.\n- NFR-3.a timing: measure bestMove only (the engine is created and ready before the clock starts). The default movetime should leave clear headroom under 2 s on a slow CI runner (e.g. 300-800 ms).\n- chess.js 1.4.0: `new Chess(fen).moves({ verbose: true })` gives legal moves with from, to, promotion, san, lan.\n- The game, board and server are #6 (app-agent, apps/**); do not build them.",
+  "contract_files": [
+    "packages/engine/package.json"
+  ],
+  "scope": [
+    "packages/engine/**"
+  ],
+  "negative": [
+    "Do not edit files outside packages/engine/**: no root files, no lockfile, no apps/, no .github.",
+    "No new dependencies beyond stockfish and chess.js (already installed). Nothing in this package calls a model or the network."
+  ],
+  "rubric": [
+    "Tests first (red then green) in packages/engine/test/. [FR-3.b]: with a recording fake transport, for strengths 1320, 1400, 1800 and 2500 the lines sent before `go` include `setoption name UCI_LimitStrength value true` and `setoption name UCI_Elo value <strength>`; for 1300 and below no UCI_Elo line is sent with LimitStrength true; plus one real-engine test that an 1800 search returns a legal move.",
+    "[FR-3.c]: against the real WASM engine, for every strength 500..1300 (step 100) over at least four fixed positions (opening, middlegame, a position with a promotion available, a position in check), every returned move is legal per chess.js and is one of the candidate moves the engine itself returned for that search; with a fake transport that answers an illegal bestmove or a move outside its candidates, bestMove rejects; and one seed gives the same moves on two runs.",
+    "[NFR-3.a]: against the real WASM engine, at strengths 500, 1320 and 2500 from three fixed positions, each bestMove resolves in under 2000 ms (performance.now around bestMove only).",
+    "No leaked processes: every test that creates an Engine closes it (afterEach/afterAll).",
+    "pnpm test and pnpm typecheck clean from the repo root; node --no-warnings scripts/checks/secrets.ts exits 0 at your head.",
+    "files_changed lists every file changed in 22d147b..your head. Commit message names FR-3.b, FR-3.c, NFR-3.a and #7."
+  ],
+  "concurrency": "checks-agent works #3 in parallel in scripts/checks/** on a branch from 4ef400b. No overlap with packages/engine/**.",
+  "round": 1
+}
