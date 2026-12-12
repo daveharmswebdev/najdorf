@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # edited: changing the description re-runs the client note check.
+    types: [opened, edited, synchronize, reopened]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -28,3 +30,18 @@ jobs:
         run: pnpm test
       - name: Requirements are valid, cross-referenced, stamped, and docs/requirements.md is current
         run: pnpm req check
+      - name: No secrets in tracked files (NFR-12.a)
+        run: node --no-warnings scripts/checks/secrets.ts
+
+  pr-note:
+    name: Pull request has a one-sentence client note
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Client note (NFR-16.a)
+        run: node --no-warnings scripts/checks/pr-note.ts "$GITHUB_EVENT_PATH"

@@ -1,0 +1,26 @@
+{
+  "brief_id": "002-review-slice-0-checks-r1",
+  "agent": "reviewer",
+  "issue": 1,
+  "base_sha": "ad20acb",
+  "scratch_dir": "/private/tmp/claude-501/s/372328217212/scratchpad/002-review-slice-0-checks-r1",
+  "objective": "Review the commit range 55a64f0..ad20acb (branch worktree-agent-a03204ee21b45d11b) produced by checks-agent for brief 001-slice-0-checks-r1. Return findings (blocking/major/minor, file:line, evidence) on: correctness bugs; whether each test tagged with a criterion really proves it (would fail if the promise broke); brief rules nothing covers; contract violations (files outside scope, new dependencies, network calls). Done means every criterion has a verdict: proven, weakly proven, or not proven.",
+  "criteria": [
+    "NFR-18.a",
+    "NFR-18.b",
+    "NFR-18.c",
+    "NFR-16.a",
+    "NFR-12.a"
+  ],
+  "contract": "The implementation brief is .claude/orchestration/briefs/001-slice-0-checks-r1.json at the repo root (read its contract: it lists the exact rules for scripts/checks/pr-note.ts and scripts/checks/secrets.ts, the CI wiring, and what NFR-18.a-c tests must show). Its scope was packages/requirements/**, scripts/checks/**, scripts/tsconfig.json, .github/workflows/ci.yml.\nThe spoke worktree is .claude/worktrees/agent-a03204ee21b45d11b. Read files there or with git show ad20acb:<path>.\nCoordinator measurements at ad20acb: pnpm test 14 files / 172 tests pass; typecheck clean; pnpm req check clean; secrets.ts: no secrets, 75 files; unproven.ts: 5 proven.\nFiles changed: .github/workflows/ci.yml, packages/requirements/requirements.schema.json (added pattern \\\\S to client group/label/excluded and event label, a req behaviour change justified by a red tagged test), packages/requirements/test/wording.test.ts, scripts/checks/pr-note.ts, scripts/checks/secrets.ts, scripts/checks/test/pr-note.test.ts, scripts/checks/test/secrets.test.ts, scripts/tsconfig.json.\nSpecific questions: (1) secrets.ts exempts a matched value matching /your|example|placeholder|changeme|dummy|redacted|x{6,}|\\\\*{6,}/i. Could a realistic real key slip through (e.g. a random key that happens to contain your or example)? (2) ci.yml adds pull_request types [opened, edited, synchronize, reopened] at the workflow level, which also triggers the test job on description edits, with concurrency cancel-in-progress. Any harm? (3) Does the schema change regress anything?",
+  "scope": [],
+  "negative": [
+    "Read-only: do not edit, commit, or run anything that writes to the repo."
+  ],
+  "rubric": [
+    "Every finding has file:line and evidence (a quote or a command output); no speculation.",
+    "Each of the five criteria gets a verdict on its tagged tests."
+  ],
+  "concurrency": null,
+  "round": 1
+}
