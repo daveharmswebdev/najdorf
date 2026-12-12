@@ -1,0 +1,28 @@
+{
+  "brief_id": "011-engine-r2",
+  "agent": "engine-agent",
+  "issue": 7,
+  "base_sha": "4ab9c25",
+  "scratch_dir": "/private/tmp/claude-501/s/120828756712/scratchpad/011-engine-r2",
+  "objective": "Round 2 of issue #7 on your own branch (worktree-agent-a97a33cc0a7579535). The reviewer (brief 010) found no correctness bug but found criterion tags on tests that would still pass if that criterion broke. Fix the evidence and two minor code points: (1) BLOCKING real-engine.test.ts:55 `[FR-3.b] an 1800 search returns a legal move` checks only legality: make it prove FR-3.b against the real engine (through the tap, assert that before `go` the engine was sent `setoption name UCI_LimitStrength value true` and `setoption name UCI_Elo value 1800`, and that the real engine's `uci` output offers UCI_Elo with a min at or below 1320 and max at or above 2500, so the setting is valid), or drop the tag. (2) BLOCKING remove the [FR-3.c] tag from both seed-determinism tests (engine.test.ts:123, real-engine.test.ts:81); keep the tests untagged. (3) MAJOR retag: engine.test.ts:59 and :70 test behavior below 1320, so they are not FR-3.b evidence: tag them [FR-3.c] only if they would fail when a move below 1320 did not come from the engine's candidates, otherwise untag. engine.test.ts:89 (illegal bestmove at 1800) is not FR-3.c: untag it (it is fine as untagged robustness). (4) MINOR uci.ts parseCandidate: ignore `info` lines carrying `lowerbound` or `upperbound`, with a tagged [FR-3.c] unit test that a bound line never becomes a candidate. (5) MINOR engine.ts: when a search exceeds its deadline, send `stop` and give it a short grace for bestmove before rejecting; cut SEARCH_GRACE_MS so a stalled search rejects within movetime + 2 s, with an untagged fake-transport test. Every remaining tagged test must fail if its criterion broke; say in the return, per tagged test, what breakage it catches.",
+  "criteria": [
+    "FR-3.b",
+    "FR-3.c",
+    "NFR-3.a"
+  ],
+  "contract": "Premises at base 4ab9c25 (your branch head): coordinator re-ran pnpm test 216 passed, typecheck clean, no leftover stockfish. Reviewer facts: the real WASM build prints `option name UCI_Elo type spin default 1320 min 1320 max 3190`; uciok in about 68 ms. Accepted by the coordinator, do not change: 1320 is accepted by assertStrength besides 500..2500 step 100; below 1320 searches are `go depth 8 movetime 500` after ucinewgame. Reviewer verdicts that stay as they are: engine.test.ts:40 proves FR-3.b; real-engine.test.ts:66, engine.test.ts:94, :104, :114 prove FR-3.c; real-engine.test.ts:96 proves NFR-3.a.",
+  "scope": [
+    "packages/engine/**"
+  ],
+  "negative": [
+    "Do not edit files outside packages/engine/**.",
+    "No new dependencies. No network or model calls."
+  ],
+  "rubric": [
+    "Tests first where behavior changes (bound lines, stop on deadline): red then green.",
+    "pnpm test and pnpm typecheck clean from the repo root; node --no-warnings scripts/checks/secrets.ts exits 0; no stockfish process left after the run.",
+    "files_changed lists every file changed in 4ab9c25..your head. Commit message names FR-3.b, FR-3.c, NFR-3.a and #7. The requirements block lists only tests that would fail if their criterion broke."
+  ],
+  "concurrency": "None: nothing else is in flight.",
+  "round": 2
+}

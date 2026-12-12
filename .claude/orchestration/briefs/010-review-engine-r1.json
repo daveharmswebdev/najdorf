@@ -1,0 +1,24 @@
+{
+  "brief_id": "010-review-engine-r1",
+  "agent": "reviewer",
+  "issue": 7,
+  "base_sha": "4ab9c25",
+  "scratch_dir": "/private/tmp/claude-501/s/120828756712/scratchpad/010-review-engine-r1",
+  "objective": "Review the commit range 22d147b..4ab9c25 (branch worktree-agent-a97a33cc0a7579535) produced by engine-agent for brief 007-engine-r1 (issue #7). Return findings (blocking/major/minor, file:line, evidence) on: correctness bugs in packages/engine (UCI session handling, queueing, close/kill, parsing of info/bestmove lines, the seeded weakening); whether each test tagged [FR-3.b], [FR-3.c], [NFR-3.a] really proves its criterion (would fail if the promise broke); criteria nothing covers; contract violations (files outside packages/engine/**, new dependencies, network or model calls). Done means each of FR-3.b, FR-3.c and NFR-3.a has a verdict: proven, weakly proven, or not proven.",
+  "criteria": [
+    "FR-3.b",
+    "FR-3.c",
+    "NFR-3.a"
+  ],
+  "contract": "The implementation brief is .claude/orchestration/briefs/007-engine-r1.json at the main repo root (objective and rubric list the exact rules). Scope was packages/engine/**. The spoke worktree is .claude/worktrees/agent-a97a33cc0a7579535; read files there or with git show 4ab9c25:<path>.\nCoordinator measurements at 4ab9c25: pnpm test 216 passed (engine tests about 6 s); typecheck clean; secrets scan clean (103 files); no stockfish process left after the run.\nKnown and accepted by the coordinator: assertStrength accepts exactly 1320 besides 500..2500 step 100 (the brief contradicted itself; do not report it). Below 1320 searches are `go depth 8 movetime 500` after ucinewgame, for reproducibility.\nSpecific questions: (1) Can a stale line from an earlier search (e.g. a late info or bestmove after a timeout) be read as the next search's answer? (2) If the process dies mid-search, does every queued bestMove reject and close() still resolve? (3) parseCandidate: does it ignore `info ... bound` lines and lines without pv, and could a lowerbound/upperbound pv head become a candidate? (4) Is the FR-3.c real test's candidate extraction (last pv per multipv rank from the engine's own output) independent of the code under test, so it would catch a move the engine never proposed? (5) Would NFR-3.a's test fail if a search took over 2 s?",
+  "scope": [],
+  "negative": [
+    "Read-only: do not edit, commit, or run anything that writes to the repo."
+  ],
+  "rubric": [
+    "Every finding has file:line and evidence (a quote or a command output); no speculation.",
+    "FR-3.b, FR-3.c and NFR-3.a each get a verdict on their tagged tests."
+  ],
+  "concurrency": "None: #3 has landed; nothing else is in flight.",
+  "round": 1
+}
