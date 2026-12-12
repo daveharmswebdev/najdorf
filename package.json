@@ -7,6 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "start": "pnpm --filter @najdorf/server start",
     "prepare": "git config core.hooksPath .githooks || true",
     "test": "vitest run",
     "typecheck": "pnpm -r typecheck && tsc -p scripts --noEmit && tsc -p .claude/hooks --noEmit",

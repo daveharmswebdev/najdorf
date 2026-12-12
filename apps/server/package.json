@@ -6,5 +6,9 @@
   "scripts": {
     "start": "node --no-warnings src/main.ts",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@najdorf/engine": "workspace:*",
+    "chess.js": "1.4.0"
   }
 }
