@@ -1,10 +1,13 @@
 // NFR-12.a: no API key or other secret in any tracked file. CI runs this on pushes and pull requests:
 //
-//   node --no-warnings scripts/checks/secrets.ts
+//   node --no-warnings scripts/checks/secrets.ts            (every tracked file, from the working copy)
+//   node --no-warnings scripts/checks/secrets.ts --staged   (the pre-commit hook: staged content only)
 //
-// Scans every file `git ls-files` lists (binary files and files over 1 MiB are skipped). Each finding
-// is reported as path:line and the kind of secret; the matched value is never printed.
-// Exit 1 on any finding, else 0.
+// The full scan reads every file `git ls-files` lists. The staged scan (issue #3) reads only the
+// paths staged for commit (added, copied, modified or renamed; not deleted), taking each one's
+// content from the index, never the working copy. Both apply the same rules, and both skip binary
+// files and files over 1 MiB. Each finding is reported as path:line and the kind of secret; the
+// matched value is never printed. Exit 1 on any finding, 2 on an unknown argument, else 0.
 import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -143,18 +146,75 @@ export function trackedFiles(cwd: string): { paths: string[]; files: TrackedFile
   return { paths, files, skipped };
 }
 
-/** The CI entry. Returns the exit code. */
-export function main(cwd: string = process.cwd(), out: (line: string) => void = console.log): number {
-  const { paths, files, skipped } = trackedFiles(cwd);
+/**
+ * Lists the paths staged for commit in the git repository holding `cwd` (added, copied, modified
+ * or renamed; a deleted path is not there to leak) and reads each one's STAGED blob from the index,
+ * never the working copy. Binary and oversized blobs are counted as skipped; symlinks and
+ * submodules are not read, as in the full scan.
+ */
+export function stagedFiles(cwd: string): { paths: string[]; files: TrackedFile[]; skipped: number } {
+  const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8" }).trim();
+  // --raw gives each entry's new mode and blob ID with its path; -z keeps paths with spaces or
+  // quotes intact. Record: ":<old mode> <new mode> <old id> <new id> <status>\0<path>\0", with a
+  // second path (the new one) for a rename or copy.
+  const raw = execFileSync(
+    "git",
+    ["diff", "--cached", "--raw", "--no-abbrev", "-z", "--diff-filter=ACMR"],
+    { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  ).split("\0");
+  const entries: { path: string; mode: string; blob: string }[] = [];
+  for (let i = 0; i < raw.length; ) {
+    const meta = raw[i++] ?? "";
+    if (!meta.startsWith(":")) continue;
+    const [, mode = "", , blob = "", status = ""] = meta.slice(1).split(" ");
+    let path = raw[i++] ?? "";
+    if (status.startsWith("R") || status.startsWith("C")) path = raw[i++] ?? "";
+    entries.push({ path, mode, blob });
+  }
+  const files: TrackedFile[] = [];
+  let skipped = 0;
+  for (const { path, mode, blob } of entries) {
+    if (!mode.startsWith("100")) continue; // 120000 a symlink, 160000 a submodule: not read
+    const size = Number(execFileSync("git", ["cat-file", "-s", blob], { cwd: root, encoding: "utf8" }).trim());
+    if (size > MAX_BYTES) {
+      skipped++;
+      continue;
+    }
+    const bytes = execFileSync("git", ["cat-file", "blob", blob], { cwd: root, maxBuffer: MAX_BYTES + 1024 });
+    if (bytes.subarray(0, 8000).includes(0)) {
+      skipped++;
+      continue;
+    }
+    files.push({ path, content: bytes.toString("utf8") });
+  }
+  return { paths: entries.map((e) => e.path), files, skipped };
+}
+
+const USAGE = "usage: node --no-warnings scripts/checks/secrets.ts [--staged]";
+
+/** The CI and pre-commit entry. Returns the exit code. */
+export function main(
+  cwd: string = process.cwd(),
+  out: (line: string) => void = console.log,
+  args: string[] = [],
+): number {
+  const unknown = args.filter((a) => a !== "--staged");
+  if (unknown.length) {
+    out(`Unknown argument ${unknown.map((a) => JSON.stringify(a)).join(", ")}. ${USAGE}`);
+    return 2;
+  }
+  const staged = args.includes("--staged");
+  const where = staged ? "staged" : "tracked";
+  const { paths, files, skipped } = staged ? stagedFiles(cwd) : trackedFiles(cwd);
   // The .env rule runs on every tracked path, before any stat, size or binary filtering, so a .env
   // file is a finding even when it is a symlink, binary or over 1 MiB.
   const found = [...envFileFindings(paths), ...files.flatMap((f) => contentFindings(f.path, f.content))];
   if (found.length) {
     for (const f of found) out(`${f.path}:${f.line}: ${f.kind}`);
-    out(`${found.length} possible secret${found.length === 1 ? "" : "s"} in tracked files. Remove ${found.length === 1 ? "it" : "them"}, take the value from an environment variable, and rotate any real key.`);
+    out(`${found.length} possible secret${found.length === 1 ? "" : "s"} in ${where} files. Remove ${found.length === 1 ? "it" : "them"}, take the value from an environment variable, and rotate any real key.`);
     return 1;
   }
-  out(`No secrets found: scanned ${files.length} tracked file${files.length === 1 ? "" : "s"}, skipped ${skipped} (binary or over 1 MiB).`);
+  out(`No secrets found: scanned ${files.length} ${where} file${files.length === 1 ? "" : "s"}, skipped ${skipped} (binary or over 1 MiB).`);
   return 0;
 }
 
@@ -168,4 +228,4 @@ function isEntry(): boolean {
   }
 }
 
-if (isEntry()) process.exitCode = main();
+if (isEntry()) process.exitCode = main(process.cwd(), console.log, process.argv.slice(2));
