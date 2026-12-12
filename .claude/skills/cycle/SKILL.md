@@ -36,7 +36,9 @@ each deployed before the next). Use orient's **Unproven, by slice** report:
 
 - **No open issue for the next slice?** File one only when all of these hold: the slice plan is
   approved (section 11's heading no longer says "proposed"); every slice in its **Needs first**
-  column has shipped; its outside prerequisites (a token, a deploy target, a key) are in place.
+  column has shipped (merged with CI green **and** deployed per D12: Dave can browse to a URL
+  and see it; slice 0 only needs merged with CI green); its outside prerequisites (a token, a
+  deploy target, a key) are in place.
   File **at most one new slice issue per round**: title = the slice name, body = the "When it's
   done, you can…" sentence, the `Implements:` line with every criterion of the slice, and the
   criteria quoted from `pnpm req show`. A slice too big for one round may become several issues,
