@@ -31,6 +31,8 @@ export interface CommentPlan {
 }
 
 const COMPLETE = "The incident write-up is now complete: all four sections are filled in.";
+/** Said instead of a blank comment when the check failed without printing its line. */
+const COULD_NOT_RUN = "The incident check could not run; see the workflow log.";
 
 function normalise(text: string): string {
   return text.replace(/\r\n?/g, "\n").trim();
@@ -42,7 +44,7 @@ function isMarkerComment(c: IssueComment): boolean {
 
 /** Decides what to do with the issue's comments after the check ran. Pure. */
 export function planComment(comments: IssueComment[], ok: boolean, message: string): CommentPlan {
-  const body = `${MARKER}\n${ok ? COMPLETE : normalise(message)}\n`;
+  const body = `${MARKER}\n${ok ? COMPLETE : normalise(message) || COULD_NOT_RUN}\n`;
   const existing = comments.find(isMarkerComment);
   if (!existing) return ok ? { action: "none", body } : { action: "create", body };
   if (normalise(existing.body) === normalise(body)) return { action: "none", id: existing.id, body };

@@ -95,9 +95,39 @@ function renderedLines(body: string): Line[] {
   return out;
 }
 
-/** Content is a non-blank line that is code or not a heading: subheadings alone leave a section empty. */
-function isContent(line: Line): boolean {
-  return line.text.trim() !== "" && (line.code || !ANY_HEADING.test(line.text));
+// A setext underline: a line of only = or only - under a paragraph turns that paragraph into a heading.
+const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)[ \t]*$/;
+// A thematic break: three or more of the same -, * or _, optionally spaced, and nothing else.
+const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+// Lines that are not paragraph text, so a following --- is a break rather than a setext underline.
+const NOT_PARAGRAPH = /^ {0,3}(?:[-+*][ \t]|\d{1,9}[.)][ \t]|>)/;
+
+/**
+ * Whether a section's lines hold content: a non-blank line that is code, or text that is not a heading.
+ * Subheadings (ATX or setext) and thematic breaks alone leave a section empty.
+ */
+function hasContent(lines: Line[]): boolean {
+  const content = lines.map((l) => l.text.trim() !== "" && (l.code || !ANY_HEADING.test(l.text)));
+  let paragraphStart = -1; // first line of the paragraph running up to the current line, if any
+  lines.forEach((l, i) => {
+    if (l.code || !content[i]) {
+      paragraphStart = -1;
+      return;
+    }
+    if (paragraphStart !== -1 && SETEXT_UNDERLINE.test(l.text)) {
+      for (let j = paragraphStart; j <= i; j++) content[j] = false; // the paragraph was a setext heading
+      paragraphStart = -1;
+      return;
+    }
+    if (THEMATIC_BREAK.test(l.text)) {
+      content[i] = false;
+      paragraphStart = -1;
+      return;
+    }
+    if (paragraphStart === -1 && !NOT_PARAGRAPH.test(l.text)) paragraphStart = i;
+    else if (NOT_PARAGRAPH.test(l.text)) paragraphStart = -1;
+  });
+  return content.some(Boolean);
 }
 
 /** Checks an incident write-up for its four sections. Pure. */
@@ -114,7 +144,7 @@ export function checkIncident(body: string): IncidentResult {
     }
     let end = lines.findIndex((l, i) => i > start && !l.code && SECTION_END.test(l.text));
     if (end === -1) end = lines.length;
-    if (!lines.slice(start + 1, end).some(isContent)) empty.push(`"## ${section}"`);
+    if (!hasContent(lines.slice(start + 1, end))) empty.push(`"## ${section}"`);
   }
   if (missing.length === 0 && empty.length === 0) {
     return { ok: true, message: "The incident write-up has all four sections filled in." };

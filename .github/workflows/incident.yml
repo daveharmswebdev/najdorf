@@ -45,8 +45,11 @@ jobs:
           set -euo pipefail
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" \
             --jq '.[] | {id, body, user: .user.login}' > "$RUNNER_TEMP/comments.jsonl"
-          plan=$(node --no-warnings scripts/checks/incident-comment.ts \
-            "$RUNNER_TEMP/comments.jsonl" "$OUTCOME" "$RUNNER_TEMP/incident.txt" "$RUNNER_TEMP/comment.md")
+          if ! plan=$(node --no-warnings scripts/checks/incident-comment.ts \
+            "$RUNNER_TEMP/comments.jsonl" "$OUTCOME" "$RUNNER_TEMP/incident.txt" "$RUNNER_TEMP/comment.md"); then
+            echo "$plan"
+            exit 1
+          fi
           read -r action id <<< "$plan"
           case "$action" in
             create) gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null ;;

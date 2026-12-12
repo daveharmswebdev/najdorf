@@ -109,6 +109,12 @@ describe("incident: production incident write-ups", () => {
     const mismatched = checkIncident(`\`\`\`\`\n~~~\n\`\`\`\n${writeUp()}\n\`\`\`\`\n`);
     expect(mismatched.ok).toBe(false);
     expect(mismatched.message).toContain('missing "## What happened"');
+    // A fence of the other character does not close it either, whatever its length.
+    for (const [open, other] of [["~~~", "```"], ["```", "~~~~"]]) {
+      const r = checkIncident(`${open}\n${other}\n${writeUp()}\n${open}\n`);
+      expect(r.ok, `${open} closed by ${other}`).toBe(false);
+      for (const h of HEADINGS) expect(r.message).toContain(`"${h}"`);
+    }
     // One section only inside a fence is missing; the rest still count.
     const one = writeUp({ "## What was done": null }).replace("## What prevents a repeat", "```\n## What was done\nRestarted.\n```\n## What prevents a repeat");
     const r = checkIncident(one);
@@ -132,6 +138,20 @@ describe("incident: production incident write-ups", () => {
         expect(r.message.split("\n")).toHaveLength(1);
       }
       expect(checkIncident(writeUp({ [h]: "### Timeline\n- 19:30 restarted" })), h).toMatchObject({ ok: true });
+    }
+  });
+
+  it("[NFR-16.b] a section holding only setext headings or thematic breaks is empty; text around a break is filled in", () => {
+    for (const h of HEADINGS) {
+      for (const only of ["TBD\n---", "TBD\n===", "To be written\nlater\n-----", "---", "***", "___", " - - -", "*  *  *", "TBD\n===\n\n---"]) {
+        const r = checkIncident(writeUp({ [h]: only }));
+        expect(r.ok, `${h}: ${JSON.stringify(only)}`).toBe(false);
+        expect(r.message).toContain(`empty "${h}"`);
+        expect(r.message.split("\n")).toHaveLength(1);
+      }
+      for (const filled of ["Restarted the service.\n\n---", "---\nRestarted the service.", "Summary\n===\nRestarted the service.", "- restarted\n---", "===", "> restarted\n---"]) {
+        expect(checkIncident(writeUp({ [h]: filled })), `${h}: ${JSON.stringify(filled)}`).toMatchObject({ ok: true });
+      }
     }
   });
 

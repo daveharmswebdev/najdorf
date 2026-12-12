@@ -60,6 +60,16 @@ describe("incident-comment: one marker comment per incident issue", () => {
     expect(planComment([bot(12, done.body)], true, PASS_LINE).action).toBe("none");
   });
 
+  it("[NFR-16.b] a failed check with no output posts a plain fallback line, never a blank comment", () => {
+    for (const blank of ["", "   \n\t\n"]) {
+      const created = planComment([], false, blank);
+      expect(created.action).toBe("create");
+      const text = created.body.split("\n").slice(1).join("\n").trim();
+      expect(text, JSON.stringify(blank)).toBe("The incident check could not run; see the workflow log.");
+      expect(planComment([bot(3, `${MARKER}\nold`)], false, blank)).toMatchObject({ action: "update", id: 3, body: created.body });
+    }
+  });
+
   it("[NFR-16.b] the CI entry reads gh's JSON lines and the check output, writes the body and prints the action", () => {
     const dir = mkdtempSync(join(tmpdir(), "incident-comment-"));
     const comments = join(dir, "comments.jsonl");
@@ -103,6 +113,8 @@ describe("incident-comment: one marker comment per incident issue", () => {
     expect(wf).toContain("OUTCOME: ${{ steps.check.outcome }}");
     expect(wf).toContain('gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments"');
     expect(wf).toContain("node --no-warnings scripts/checks/incident-comment.ts");
+    // When the entry fails, its one diagnostic line reaches the log before the step fails.
+    expect(wf).toMatch(/if ! plan=\$\(node --no-warnings scripts\/checks\/incident-comment\.ts[\s\S]*?\); then\n\s+echo "\$plan"\n\s+exit 1\n\s+fi/);
     expect(wf).toContain('gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id"');
     expect(wf).toContain('gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments"');
     expect(wf).not.toMatch(/gh issue comment/);
