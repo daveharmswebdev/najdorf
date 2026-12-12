@@ -184,6 +184,9 @@ importers:
       '@najdorf/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@najdorf/requirements':
+        specifier: workspace:*
+        version: link:../../packages/requirements
       chess.js:
         specifier: 1.4.0
         version: 1.4.0
