@@ -56,10 +56,10 @@ describe("configuration", () => {
 });
 
 describe("shutdown", () => {
-  it("on SIGTERM, stops the server, closes every live engine, then exits 0", async () => {
+  it("on SIGTERM, stops the server, closes every live engine and the database, then exits 0", async () => {
     const engines = new FakeEngines();
     const proc = fakeProcess();
-    const { server } = await start({ PORT: "0", HOST: "127.0.0.1", DATA_DIR: dataDir() }, { createEngine: engines.factory, proc });
+    const { server, store } = await start({ PORT: "0", HOST: "127.0.0.1", DATA_DIR: dataDir() }, { createEngine: engines.factory, proc });
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     expect((await post(base, { color: "black", strength: 1400 })).status).toBe(201);
     expect(engines.live).toBe(1);
@@ -67,5 +67,7 @@ describe("shutdown", () => {
     await vi.waitFor(() => expect(proc.exit).toHaveBeenCalledWith(0));
     expect(engines.live).toBe(0);
     expect(server.listening).toBe(false);
+    expect(store.isOpen()).toBe(false); // the database is closed too
+    expect(() => store.load("any")).toThrow();
   });
 });

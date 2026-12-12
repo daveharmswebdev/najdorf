@@ -6,8 +6,10 @@ import {
   isPromotion,
   loadGame,
   materialView,
+  openGame,
   piecesFrom,
   RECONNECTING,
+  SERVER_TROUBLE,
   submit,
   view,
   type GameView,
@@ -172,7 +174,7 @@ describe("reconnecting (NFR-14.e)", () => {
     expect(classify(new Response(null, { status: 404 }))).toBe("missing");
     expect(classify(new Response("{}", { status: 200 }))).toBe("ok");
     expect(classify(new Response(null, { status: 400 }))).toBe("refused");
-    expect(classify(new Response(null, { status: 500 }))).toBe("refused");
+    expect(classify(new Response(null, { status: 500 }))).toBe("failing");
   });
 
   it("[NFR-14.e] while the server can't be reached the page says it is reconnecting and retries with backoff until the game comes back", async () => {
@@ -203,7 +205,7 @@ describe("reconnecting (NFR-14.e)", () => {
   it("[NFR-14.e] only a 404 for the game offers a new game, even after a spell of being unreachable; other refusals are shown, not a new game", async () => {
     const missing = sequence([503, "reject", 404]);
     expect(await loadGame({ fetchFn: missing.fn, id: "g1", sleep: async () => undefined, onReconnecting: () => undefined })).toEqual({ outcome: "missing" });
-    const refused = sequence([500]);
+    const refused = sequence([400]);
     expect(await loadGame({ fetchFn: refused.fn, id: "g1", sleep: async () => undefined, onReconnecting: () => undefined })).toEqual({
       outcome: "refused",
       error: "Bad gateway",
@@ -217,5 +219,60 @@ describe("reconnecting (NFR-14.e)", () => {
     // a refusal from a running server is not "unreachable"
     const { fn } = stubFetch({ "POST /api/games/g1/moves": [400, { error: "Illegal move: e2e5." }], "GET /api/games/g1": [200, state()] });
     expect(await submit(fn, "POST", "/api/games/g1/moves", { uci: "e2e5" }, "g1")).toEqual({ state: state(), error: "Illegal move: e2e5.", unreachable: false });
+  });
+});
+
+describe("opening a game the server fails on", () => {
+  it("[NFR-14.e] a 500 while opening a game is retried with the same backoff and the page says so, then shows the game: never a blank page, never a new game", async () => {
+    const calls: number[] = [];
+    let n = 0;
+    const fn = async () => {
+      n++;
+      calls.push(n);
+      if (n <= 3) return new Response(JSON.stringify({ error: "The game could not be read just now; please try again." }), { status: 500 });
+      return new Response(JSON.stringify(state()), { status: 200 });
+    };
+    const seen: string[] = [];
+    const outcome = await openGame({
+      fetchFn: fn,
+      sleep: async (ms) => void seen.push(`sleep ${ms}`),
+      location: { pathname: "/games/g1", search: "" },
+      onReconnecting: (text) => void seen.push(text),
+      showGame: (s) => void seen.push(`game ${s.id}`),
+      showStart: () => void seen.push("start form"),
+      showError: (e) => void seen.push(`error ${e}`),
+    });
+    expect(outcome).toBe("ok");
+    expect(SERVER_TROUBLE).toMatch(/trying again/);
+    expect(seen).toEqual([SERVER_TROUBLE, "sleep 1000", SERVER_TROUBLE, "sleep 2000", SERVER_TROUBLE, "sleep 4000", "game g1"]);
+  });
+
+  it("a 4xx other than 404 shows the error and the start form", async () => {
+    const fn = async () => new Response(JSON.stringify({ error: "Bad request." }), { status: 400 });
+    const seen: string[] = [];
+    const outcome = await openGame({
+      fetchFn: fn,
+      sleep: async () => undefined,
+      location: { pathname: "/games/g1", search: "" },
+      onReconnecting: (text) => void seen.push(text),
+      showGame: () => void seen.push("game"),
+      showStart: () => void seen.push("start form"),
+      showError: (e) => void seen.push(`error ${e}`),
+    });
+    expect(outcome).toBe("refused");
+    expect(seen).toEqual(["start form", "error Could not open that game: Bad request."]);
+  });
+
+  it("a page with no game in its address shows the start form without asking the server", async () => {
+    const seen: string[] = [];
+    const outcome = await openGame({
+      fetchFn: async () => expect.unreachable("no request"),
+      location: { pathname: "/", search: "" },
+      showGame: () => void seen.push("game"),
+      showStart: () => void seen.push("start form"),
+      showError: (e) => void seen.push(`error ${e}`),
+    });
+    expect(outcome).toBe("start");
+    expect(seen).toEqual(["start form"]);
   });
 });

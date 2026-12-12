@@ -14,7 +14,7 @@ import { createGames, type Games } from "../src/games.ts";
 import { start } from "../src/runtime.ts";
 import { createServer } from "../src/server.ts";
 import { DB_FILE, openStore, type Store } from "../src/store.ts";
-import { view, type GameView } from "../public/board.js";
+import { openGame, RECONNECTING, startNewGame, view, type FetchLike, type GameView } from "../public/board.js";
 import { FakeEngines } from "./fake-engine.ts";
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -102,6 +102,12 @@ function inFile(file: string, id: string) {
     db.close();
   }
 }
+
+/** A FetchLike for the page's functions, sending its requests to the test server. */
+const through =
+  (base: string): FetchLike =>
+  (path, init) =>
+    fetch(`${base}${path}`, init as RequestInit);
 
 /** A store whose writes throw while `fail.on` is true, as a full or broken disk would. */
 function failingStore(file: string): { store: Store; fail: { on: boolean } } {
@@ -299,6 +305,31 @@ describe("on startup the server resumes games in progress (NFR-14.c)", () => {
   });
 });
 
+describe("resume loads only games waiting for the bot (NFR-14.c)", () => {
+  it("[NFR-14.c] on startup a game on the player's turn is not read from the file, yet it opens and plays on its first request", async () => {
+    const file = newFile();
+    const first = boot(file);
+    first.engines.script = ["e7e5"];
+    const mine = await first.games.create({ color: "white", strength: 1400 });
+    const before = await first.games.move(mine.id, { uci: "e2e4" });
+    await stop(first);
+    const seed = openStore(file);
+    seed.insertGame({ id: "waiting", color: "black", strength: 1400, startFen: START_FEN, status: "playing", result: null, endedReason: null, pgn: null }, []);
+    seed.close();
+
+    const inner = openStore(file);
+    const loaded: string[] = [];
+    const store: Store = { ...inner, load: (id) => (loaded.push(id), inner.load(id)) };
+    const second = boot(file, store);
+    expect(await second.games.resume()).toBe(1);
+    expect(loaded).toEqual(["waiting"]);
+    expect(second.games.stats().games).toBe(0);
+    expect(await second.games.get(mine.id)).toEqual(before);
+    expect(loaded).toEqual(["waiting", mine.id]);
+    expect((await second.games.move(mine.id, { uci: "d2d4" })).moves).toHaveLength(4);
+  });
+});
+
 describe("saved as PGN (FR-5.a)", () => {
   it("[FR-5.a] a checkmate is saved as PGN with the Seven Tag Roster, its Result and Termination, and GET /api/games/:id/pgn serves it", async () => {
     const file = newFile();
@@ -318,7 +349,7 @@ describe("saved as PGN (FR-5.a)", () => {
     expect(pgn).toBe(inFile(file, id).game!.pgn);
     for (const tag of ["Event", "Site", "Date", "Round", "White", "Black"]) expect(pgn).toMatch(new RegExp(`^\\[${tag} "[^"]+"\\]$`, "m"));
     expect(pgn).toMatch(/^\[Result "0-1"\]$/m);
-    expect(pgn).toMatch(/^\[Termination "checkmate"\]$/m);
+    expect(pgn).toMatch(/^\[Termination "normal"\]$/m);
     expect(pgn).toMatch(/^\[Black "Player"\]$/m);
     const replayed = new Chess();
     replayed.loadPgn(pgn);
@@ -334,7 +365,7 @@ describe("saved as PGN (FR-5.a)", () => {
     expect(over).toMatchObject({ status: "stalemate", result: "1/2-1/2" });
     const pgn = await app.games.pgn(g.id);
     expect(pgn).toMatch(/^\[Result "1\/2-1\/2"\]$/m);
-    expect(pgn).toMatch(/^\[Termination "stalemate"\]$/m);
+    expect(pgn).toMatch(/^\[Termination "normal"\]$/m);
     expect(pgn).toContain(`[FEN "${fen}"]`);
   });
 
@@ -358,6 +389,94 @@ describe("saved as PGN (FR-5.a)", () => {
     expect((await call(app.base, "POST", `/api/games/${id}/abandon`)).status).toBe(409);
   });
 
+  it("[FR-5.a] starting a new game while the server is unreachable keeps retrying the abandon; the old game is saved as abandoned with its PGN before the new one is created", async () => {
+    const file = newFile();
+    const app = await serve(file);
+    const old = (await call(app.base, "POST", "/api/games", { color: "white", strength: 1400 })).json.id as string;
+    const real = through(app.base);
+    const log: string[] = [];
+    let down = 2;
+    const flaky: FetchLike = async (path, init) => {
+      const key = `${init?.method ?? "GET"} ${path}`;
+      if (down-- > 0) {
+        log.push(`${key} -> no server`);
+        throw new TypeError("fetch failed");
+      }
+      const res = await real(path, init);
+      log.push(`${key} -> ${res.status}`);
+      if (key === "POST /api/games") log.push(`old game in the file then: ${inFile(file, old).game?.status}`);
+      return res;
+    };
+    const shown: GameView[] = [];
+    const messages: string[] = [];
+    const out = await startNewGame({
+      fetchFn: flaky,
+      sleep: async () => undefined,
+      pendingAbandon: old,
+      color: "black",
+      strength: 1400,
+      onReconnecting: (text) => void messages.push(text),
+      showGame: (s) => void shown.push(s),
+      showError: (e) => expect.unreachable(e),
+    });
+    expect(log).toEqual([
+      `POST /api/games/${old}/abandon -> no server`,
+      `POST /api/games/${old}/abandon -> no server`,
+      `POST /api/games/${old}/abandon -> 200`,
+      "POST /api/games -> 201",
+      "old game in the file then: abandoned",
+    ]);
+    expect(messages).toEqual([RECONNECTING, RECONNECTING]);
+    expect(out.pendingAbandon).toBeNull();
+    expect(out.state?.color).toBe("black");
+    expect(shown).toEqual([out.state]);
+    const pgn = (await call(app.base, "GET", `/api/games/${old}/pgn`)).text;
+    expect(pgn).toMatch(/^\[Termination "abandoned"\]$/m);
+    expect(pgn).toMatch(/^\[Result "\*"\]$/m);
+  });
+
+  it("[FR-5.a] an abandon the server refuses for another reason keeps the old game pending and creates nothing; the next start abandons it first", async () => {
+    const app = await serve(newFile());
+    const old = (await call(app.base, "POST", "/api/games", { color: "white", strength: 1400 })).json.id as string;
+    const real = through(app.base);
+    const calls: string[] = [];
+    let refuse = true;
+    const fetchFn: FetchLike = async (path, init) => {
+      calls.push(`${init?.method ?? "GET"} ${path}`);
+      if (refuse && path.endsWith("/abandon")) return new Response(JSON.stringify({ error: "The request body is too large." }), { status: 413 });
+      return real(path, init);
+    };
+    const errors: string[] = [];
+    const effects = {
+      fetchFn,
+      sleep: async () => undefined,
+      color: "white" as const,
+      strength: 1400,
+      onReconnecting: () => undefined,
+      showGame: () => undefined,
+      showError: (e: string) => void errors.push(e),
+    };
+    const first = await startNewGame({ ...effects, pendingAbandon: old });
+    expect(first).toEqual({ pendingAbandon: old, state: null });
+    expect(calls).toEqual([`POST /api/games/${old}/abandon`]);
+    expect(errors[0]).toMatch(/too large/);
+
+    refuse = false;
+    const second = await startNewGame({ ...effects, pendingAbandon: first.pendingAbandon });
+    expect(second.pendingAbandon).toBeNull();
+    expect(calls.slice(1)).toEqual([`POST /api/games/${old}/abandon`, "POST /api/games"]);
+    expect((await call(app.base, "GET", `/api/games/${old}`)).json.status).toBe("abandoned");
+
+    // 409 (already over) and 404 (gone) settle the pending abandon too: the new game starts.
+    calls.length = 0;
+    const third = await startNewGame({ ...effects, pendingAbandon: old });
+    expect(third.pendingAbandon).toBeNull();
+    expect(calls).toEqual([`POST /api/games/${old}/abandon`, "POST /api/games"]);
+    const fourth = await startNewGame({ ...effects, pendingAbandon: "no-such-game" });
+    expect(fourth.pendingAbandon).toBeNull();
+    expect(fourth.state).not.toBeNull();
+  });
+
   it("[FR-5.a] taking back a mating move puts the game back in play and drops its PGN until it ends again", async () => {
     const file = newFile();
     const app = boot(file);
@@ -365,7 +484,7 @@ describe("saved as PGN (FR-5.a)", () => {
     const g = await app.games.create({ color: "black", strength: 1400 });
     await app.games.move(g.id, { uci: "e7e5" });
     await app.games.move(g.id, { uci: "d8h4" });
-    expect(inFile(file, g.id).game?.pgn).toMatch(/Termination "checkmate"/);
+    expect(inFile(file, g.id).game?.pgn).toMatch(/Termination "normal"/);
     await app.games.takeback(g.id);
     expect(inFile(file, g.id).game).toMatchObject({ status: "playing", result: null, pgn: null });
     await expect(app.games.pgn(g.id)).rejects.toMatchObject({ status: 409 });
@@ -420,7 +539,17 @@ describe("saved games can be opened later (FR-5.c)", () => {
     expect(page.status).toBe(200);
     expect(page.text).toContain('<script type="module" src="/app.js"></script>');
     expect(page.text).toContain('id="comments"');
-    const state = (await call(second.base, "GET", `/api/games/${id}`)).json as GameView;
+    // Opened the way the page opens it: from its address, through the page's own controller.
+    const shown: GameView[] = [];
+    const outcome = await openGame({
+      fetchFn: through(second.base),
+      location: { pathname: `/games/${id}`, search: "" },
+      showGame: (s) => void shown.push(s),
+      showStart: () => expect.unreachable("a saved game must not bring back the start form"),
+      showError: (e) => expect.unreachable(e),
+    });
+    expect(outcome).toBe("ok");
+    const state = shown[0]!;
     expect(state).toMatchObject({ status: "checkmate", moves: ["f3", "e5", "g4", "Qh4#"] });
     expect(state.comments).toEqual([{ ply: 3, text: "White opens the king's diagonal." }]);
     const drawn = view(state);
@@ -428,13 +557,11 @@ describe("saved games can be opened later (FR-5.c)", () => {
     expect(drawn.commentRows).toEqual(["2. g4: White opens the king's diagonal."]);
     expect(drawn.message).toBe("Checkmate. Black wins (0-1).");
     expect((await call(second.base, "POST", `/api/games/${id}/moves`, { uci: "a7a6" })).status).toBe(409);
-    const js = await (await fetch(`${second.base}/app.js`)).text();
-    expect(js).toMatch(/commentRows/);
   });
 });
 
 describe("the game's address (NFR-14.d)", () => {
-  it("[NFR-14.d] GET /games/<id> serves the game page, whose script opens the game named in the path; /?game=<id> redirects there", async () => {
+  it("[NFR-14.d] GET /games/<id> serves the game page, and /?game=<id> redirects there", async () => {
     const file = newFile();
     const app = await serve(file);
     const id = (await call(app.base, "POST", "/api/games", { color: "white", strength: 1400 })).json.id as string;
@@ -442,11 +569,6 @@ describe("the game's address (NFR-14.d)", () => {
     expect(page.status).toBe(200);
     expect(page.headers.get("content-type")).toMatch(/^text\/html/);
     expect(page.text).toBe((await call(app.base, "GET", "/")).text);
-    const js = await (await fetch(`${app.base}/app.js`)).text();
-    expect(js).toMatch(/gameIdFromLocation\(location\.pathname, location\.search\)/);
-    expect(js).toContain("`/games/${encodeURIComponent(state.id)}`");
-    expect(js).not.toContain("?game=");
-
     const old = await call(app.base, "GET", `/?game=${id}`);
     expect(old.status).toBe(302);
     expect(old.headers.get("location")).toBe(`/games/${id}`);
@@ -454,12 +576,65 @@ describe("the game's address (NFR-14.d)", () => {
     expect((await call(app.base, "GET", "/games/bad%20id")).status).toBe(404);
   });
 
-  it("[NFR-14.e] the page shows the start form for a game only when the server says it does not exist, and says it is reconnecting otherwise", async () => {
+  it("[NFR-14.d] the page's controller, loaded at /games/<id>, fetches that game from the server and shows it; an old ?game=<id> address is rewritten first", async () => {
     const app = await serve(newFile());
-    const js = await (await fetch(`${app.base}/app.js`)).text();
-    // Every way of opening a game goes through loadGame; the start form follows only its "missing" outcome.
-    expect(js).toMatch(/outcome === "missing"\) \{\s*showStart\(\)/);
-    expect(js.match(/(?<!function )showStart\(\)/g)?.length).toBe(3); // "missing", the New game button, a page with no game
-    expect(js).toContain("RECONNECTING");
+    app.engines.script = ["e7e5"];
+    const id = (await call(app.base, "POST", "/api/games", { color: "white", strength: 1400 })).json.id as string;
+    await call(app.base, "POST", `/api/games/${id}/moves`, { uci: "e2e4" });
+    for (const location of [{ pathname: `/games/${id}`, search: "" }, { pathname: "/", search: `?game=${id}` }]) {
+      const shown: GameView[] = [];
+      const urls: string[] = [];
+      const outcome = await openGame({
+        fetchFn: through(app.base),
+        location,
+        replaceUrl: (url) => void urls.push(url),
+        showGame: (s) => void shown.push(s),
+        showStart: () => expect.unreachable("the game exists"),
+        showError: (e) => expect.unreachable(e),
+      });
+      expect(outcome).toBe("ok");
+      expect(shown).toHaveLength(1);
+      expect(shown[0]).toMatchObject({ id, moves: ["e4", "e5"], turn: "white" });
+      expect(urls).toEqual(location.pathname === "/" ? [`/games/${id}`] : []);
+    }
+  });
+
+  it("[NFR-14.e] the page's controller says it is reconnecting while the server is down and shows the game when it is back; only a 404 brings the start form", async () => {
+    const app = await serve(newFile());
+    const id = (await call(app.base, "POST", "/api/games", { color: "white", strength: 1400 })).json.id as string;
+    let down = 3; // the first three requests find no server
+    const real = through(app.base);
+    const flaky: FetchLike = async (path, init) => {
+      if (down-- > 0) throw new TypeError("fetch failed");
+      return real(path, init);
+    };
+    const seen: string[] = [];
+    const outcome = await openGame({
+      fetchFn: flaky,
+      sleep: async (ms) => void seen.push(`sleep ${ms}`),
+      location: { pathname: `/games/${id}`, search: "" },
+      onReconnecting: (text) => void seen.push(text),
+      showGame: (s) => void seen.push(`game ${s.id}`),
+      showStart: () => void seen.push("start form"),
+      showError: (e) => void seen.push(`error ${e}`),
+    });
+    expect(outcome).toBe("ok");
+    expect(seen).toEqual([RECONNECTING, "sleep 1000", RECONNECTING, "sleep 2000", RECONNECTING, "sleep 4000", `game ${id}`]);
+
+    const gone: string[] = [];
+    expect(
+      await openGame({
+        fetchFn: real,
+        sleep: async () => undefined,
+        location: { pathname: "/games/no-such-game", search: "" },
+        onReconnecting: (text) => void gone.push(text),
+        showGame: () => void gone.push("game"),
+        showStart: () => void gone.push("start form"),
+        showError: (e) => void gone.push(`error ${e}`),
+      }),
+    ).toBe("missing");
+    expect(gone[0]).toBe("start form");
+    expect(gone[1]).toMatch(/^error .*no game/i);
+    expect(gone).toHaveLength(2);
   });
 });

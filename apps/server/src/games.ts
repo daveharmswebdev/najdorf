@@ -277,7 +277,8 @@ export function createGames(options: GamesOptions): Games {
       strength: game.strength,
       createdAt: game.createdAt,
       result,
-      termination: s.status,
+      // Standard PGN Termination values: "normal" for a game decided by the rules.
+      termination: s.status === "abandoned" ? "abandoned" : "normal",
     });
     return { status: s.status, result, endedReason: s.status as EndedReason, pgn };
   }
@@ -557,7 +558,8 @@ export function createGames(options: GamesOptions): Games {
 
     async resume() {
       let moved = 0;
-      for (const id of store.playing()) {
+      // Only the games the bot owes a move are read; the others load on their first request.
+      for (const id of store.waitingForBot()) {
         try {
           const inMemory = games.has(id);
           const game = find(id);

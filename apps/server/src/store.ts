@@ -56,9 +56,15 @@ export interface Store {
   load(id: string): StoredGame | null;
   /** The ids of games still in play. */
   playing(): string[];
+  /**
+   * The ids of games in play whose next move is the bot's, worked out from the start position's
+   * side to move and the number of moves, without reading their moves.
+   */
+  waitingForBot(): string[];
   /** Finished and abandoned games, newest first. */
   saved(): GameRecord[];
   close(): void;
+  isOpen(): boolean;
 }
 
 const SCHEMA = `
@@ -145,6 +151,10 @@ export function openStore(path: string, options: { now?: () => number } = {}): S
   const selectMoves = db.prepare("SELECT uci FROM moves WHERE game_id = ? ORDER BY ply");
   const selectMessages = db.prepare("SELECT ply, kind, text FROM messages WHERE game_id = ? ORDER BY seq");
   const selectPlaying = db.prepare("SELECT id FROM games WHERE status = 'playing' ORDER BY updated_at");
+  const selectWaiting = db.prepare(
+    `SELECT g.id, g.color, g.start_fen, (SELECT COUNT(*) FROM moves m WHERE m.game_id = g.id) AS plies
+     FROM games g WHERE g.status = 'playing' ORDER BY g.updated_at`,
+  );
   const selectSaved = db.prepare("SELECT * FROM games WHERE status <> 'playing' ORDER BY updated_at DESC, rowid DESC");
 
   function transaction(work: () => void): void {
@@ -206,12 +216,26 @@ export function openStore(path: string, options: { now?: () => number } = {}): S
       return (selectPlaying.all() as { id: string }[]).map((r) => r.id);
     },
 
+    waitingForBot() {
+      return (selectWaiting.all() as { id: string; color: string; start_fen: string; plies: number }[])
+        .filter((r) => {
+          const startsWhite = r.start_fen.split(" ")[1] !== "b";
+          const whiteToMove = Number(r.plies) % 2 === 0 ? startsWhite : !startsWhite;
+          return (whiteToMove ? "white" : "black") !== r.color;
+        })
+        .map((r) => r.id);
+    },
+
     saved() {
       return (selectSaved.all() as unknown as GameRow[]).map(record);
     },
 
     close() {
       if (db.isOpen) db.close();
+    },
+
+    isOpen() {
+      return db.isOpen;
     },
   };
 }

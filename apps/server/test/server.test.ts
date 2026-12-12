@@ -103,6 +103,14 @@ describe("health check and page", () => {
     expect(board.status).toBe(200);
     expect(board.headers.get("content-type")).toMatch(/^text\/javascript/);
     expect(await board.text()).toContain("export async function submit");
+  });
+
+  it("app.js drives the page through board.js's controller: openGame on load and startNewGame on the start form", async () => {
+    const { base } = await start();
+    const js = await (await fetch(`${base}/app.js`)).text();
+    expect(js).toMatch(/import \{[^}]*\bopenGame\b[^}]*\bstartNewGame\b[^}]*\} from "\/board\.js"/);
+    expect(js).toMatch(/openGame\(\{/);
+    expect(js).toMatch(/startNewGame\(\{/);
     const css = await fetch(`${base}/app.css`);
     expect(css.status).toBe(200);
     expect(css.headers.get("content-type")).toMatch(/^text\/css/);

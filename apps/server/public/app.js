@@ -4,7 +4,7 @@
 // A game's address is /games/<id> (NFR-14.d). While the server can't be reached the page says it is
 // reconnecting and keeps retrying; it offers a new game only when the server says the game doesn't
 // exist (NFR-14.e). Starting a new game while one is in progress abandons it (FR-5.a).
-import { api, gameIdFromLocation, isPromotion, loadGame, materialView, piecesFrom, RECONNECTING, submit, view } from "/board.js";
+import { isPromotion, materialView, openGame, openGameById, piecesFrom, RECONNECTING, startNewGame, submit, view } from "/board.js";
 
 const $ = (id) => document.getElementById(id);
 const form = $("start");
@@ -100,22 +100,23 @@ function render(state) {
   setMessage(drawn.message);
 }
 
+/** What board.js's controller does to the page: the DOM effects it is given. */
+const effects = {
+  fetchFn,
+  onReconnecting: (text) => setMessage(text),
+  showGame: (state) => render(state),
+  showStart: () => showStart(),
+  showError: (text) => setMessage(text, true),
+};
+
 /**
- * Open a game by id, retrying while the server can't be reached. Only a game the server says
- * doesn't exist brings back the start form.
+ * Open a game by id, retrying while the server can't be reached or fails. Only a game the server
+ * says doesn't exist brings back the start form (decided in board.js: openGameById).
  */
 async function open(id) {
   busy = true;
-  const out = await loadGame({ fetchFn, id, onReconnecting: (text) => setMessage(text) });
+  await openGameById(id, effects);
   busy = false;
-  if (out.outcome === "ok") {
-    render(out.state);
-  } else if (out.outcome === "missing") {
-    showStart();
-    setMessage("There is no game at that address any more; start a new one.", true);
-  } else {
-    setMessage(`Could not open that game: ${out.error}`, true);
-  }
 }
 
 async function request(method, path, body) {
@@ -182,7 +183,7 @@ function showStart() {
 
 $("new-game").addEventListener("click", () => {
   if (busy) return;
-  toAbandon = game && game.status === "playing" ? game.id : null;
+  if (game && game.status === "playing") toAbandon = game.id;
   showStart();
 });
 
@@ -191,26 +192,24 @@ form.addEventListener("submit", async (e) => {
   if (busy) return;
   busy = true;
   setMessage("Starting…");
-  try {
-    if (toAbandon) {
-      // The game left in progress is saved as abandoned before the next one starts.
-      await api(fetchFn, "POST", `/api/games/${encodeURIComponent(toAbandon)}/abandon`).catch(() => undefined);
-      toAbandon = null;
-    }
-    const state = await api(fetchFn, "POST", "/api/games", { color: form.color.value, strength: Number(form.strength.value) });
-    history.replaceState(null, "", `/games/${encodeURIComponent(state.id)}`);
-    busy = false;
-    render(state);
-  } catch (err) {
-    busy = false;
-    setMessage(err.message, true);
-  }
+  // The game left in progress is abandoned (and saved) before the next one starts; until the server
+  // confirms it, it stays pending and no new game is created (board.js: startNewGame).
+  const out = await startNewGame({
+    ...effects,
+    pendingAbandon: toAbandon,
+    color: form.color.value,
+    strength: Number(form.strength.value),
+    replaceUrl: (url) => history.replaceState(null, "", url),
+  });
+  toAbandon = out.pendingAbandon;
+  busy = false;
 });
 
-const id = gameIdFromLocation(location.pathname, location.search);
-if (id) {
-  if (location.pathname !== `/games/${id}`) history.replaceState(null, "", `/games/${encodeURIComponent(id)}`);
-  void open(id);
-} else {
-  showStart();
-}
+busy = true;
+void openGame({
+  ...effects,
+  location: { pathname: location.pathname, search: location.search },
+  replaceUrl: (url) => history.replaceState(null, "", url),
+}).finally(() => {
+  busy = false;
+});
