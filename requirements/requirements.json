@@ -2185,7 +2185,7 @@
     {
       "id": "NFR-18",
       "kind": "non-functional",
-      "text": "`docs/glossary.json` holds the client wording for every FR, NFR and dashboard event code (`config/ops-events.json`), or a reason it is excluded. It is written by a person, never generated. CI checks it against `docs/requirements.md` and the event-code list, and fails on a missing, stale or duplicate entry (#83). Each requirement's entry records a fingerprint of the requirement text its wording was reviewed against, and CI also fails when that text has changed since, until a person re-reads the wording and re-stamps it (#110). *Added by A10, 2026-11-19; amended by A12, 2026-11-28.*",
+      "text": "Every FR and NFR in `requirements/requirements.json` carries its client wording (a group and a label) or a reason it is excluded, and every dashboard event code in its `events` list has a label. The wording is written by a person, never generated. CI checks it and fails on a missing, stale or duplicate entry. Each requirement's wording records a fingerprint of the requirement text it was reviewed against, and CI fails when that text has changed since, until a person re-reads the wording and re-stamps it.",
       "lifecycle": "accepted",
       "history": [
         {
@@ -2206,8 +2206,8 @@
           "version": 3,
           "date": "2026-12-12",
           "change": "amended",
-          "state": "proposed",
-          "text": "Every FR and NFR in `requirements/requirements.json` carries its client wording (a group and a label) or a reason it is excluded, and every dashboard event code in its `events` list has a label. The wording is written by a person, never generated. CI checks it and fails on a missing, stale or duplicate entry. Each requirement's wording records a fingerprint of the requirement text it was reviewed against, and CI fails when that text has changed since, until a person re-reads the wording and re-stamps it."
+          "text": "Every FR and NFR in `requirements/requirements.json` carries its client wording (a group and a label) or a reason it is excluded, and every dashboard event code in its `events` list has a label. The wording is written by a person, never generated. CI checks it and fails on a missing, stale or duplicate entry. Each requirement's wording records a fingerprint of the requirement text it was reviewed against, and CI fails when that text has changed since, until a person re-reads the wording and re-stamps it.",
+          "accepted": "2026-12-12"
         }
       ],
       "title": "Requirement catalog",
@@ -2216,7 +2216,7 @@
       ],
       "client": {
         "excluded": "Internal process: how this list is kept current.",
-        "text_sha": "8d135437"
+        "text_sha": "874f08d5"
       },
       "criteria": [
         {
@@ -2404,7 +2404,7 @@
     {
       "id": "IR-10",
       "kind": "infrastructure",
-      "text": "Dashboard secrets: `OPS_STATS_TOKEN` (FR-29) and `DEMO_TOKEN` (FR-28) are runtime environment variables on the server; a feature whose secret is unset is off. A push to `main` sends a `repository_dispatch` with the merged commit to the dashboard repo, using a token stored only in Actions secrets (#63). The merge ping also carries the glossary: the dashboard repo mirrors `docs/glossary.json` at the merged commit (NFR-18). *Added by A7, 2026-11-16; amended by A10, 2026-11-19.*",
+      "text": "Dashboard secrets: `OPS_STATS_TOKEN` (FR-29) and `DEMO_TOKEN` (FR-28) are runtime environment variables on the server; a feature whose secret is unset is off. The dashboard lives in this repository (`apps/dashboard`) and reads `requirements/requirements.json` at the deployed commit, so client wording needs no mirror and no cross-repository token.",
       "lifecycle": "accepted",
       "history": [
         {
@@ -2425,8 +2425,8 @@
           "version": 3,
           "date": "2026-12-12",
           "change": "amended",
-          "state": "proposed",
-          "text": "Dashboard secrets: `OPS_STATS_TOKEN` (FR-29) and `DEMO_TOKEN` (FR-28) are runtime environment variables on the server; a feature whose secret is unset is off. The dashboard lives in this repository (`apps/dashboard`) and reads `requirements/requirements.json` at the deployed commit, so client wording needs no mirror and no cross-repository token."
+          "text": "Dashboard secrets: `OPS_STATS_TOKEN` (FR-29) and `DEMO_TOKEN` (FR-28) are runtime environment variables on the server; a feature whose secret is unset is off. The dashboard lives in this repository (`apps/dashboard`) and reads `requirements/requirements.json` at the deployed commit, so client wording needs no mirror and no cross-repository token.",
+          "accepted": "2026-12-12"
         }
       ],
       "sources": [
