@@ -262,7 +262,7 @@ Things phase 1 showed to be wrong or unclear in this plan. All nine were accepte
 8. **The traceability matrix is now generated** from sources, followed all the way up. The hand-kept matrix had drifted: 8 disagreements, e.g. it listed FR-4 under BR-1 (FR-4's source is BR-2), FR-19 under BR-3 (its source is BR-1) and IR-4 under BR-4 (its sources lead to BR-1 and BR-2). *Built.*
 9. **Two accepted requirements describe the two-repo setup** that this repo replaces: NFR-18 (wording lives in `docs/glossary.json`) and IR-10 (the merge ping mirrors the glossary into the dashboard repo). They stay as written until Dave amends them; proposal: amend both when `req amend` exists (phase 2, D11), since that is the first real amendment to pilot end to end.
 
-## 11. Slice plan (proposed 2026-12-10, for Dave to approve)
+## 11. Slice plan (approved by Dave 2026-12-12)
 
 Phase 3 rebuilds the app in thin end-to-end slices (D2, condition 3). Each slice is something Dave can see or do when it's done, proves a named set of accepted criteria, and is deployed before the next starts. **Every one of the 124 accepted criteria is in exactly one slice** (checked by script against `requirements.json` on 2026-12-10). Each slice becomes one GitHub issue whose body carries `Implements:` with the criteria below; a slice too big for one round is split into several issues, never merged with another.
 
