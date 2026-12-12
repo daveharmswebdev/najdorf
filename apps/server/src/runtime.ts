@@ -3,7 +3,7 @@
 import type { Server } from "node:http";
 import type { Engine } from "@najdorf/engine";
 import { createGames, DEFAULT_IDLE_MS, DEFAULT_MAX_ENGINES, type Games } from "./games.ts";
-import { loadBoard } from "./promises.ts";
+import { type Board, loadBoard } from "./promises.ts";
 import { createServer } from "./server.ts";
 
 export interface Config {
@@ -44,6 +44,8 @@ export interface StartDeps {
   /** The process to take SIGTERM from and exit: `process`, or a stand-in in tests. */
   proc: { on(event: "SIGTERM", listener: () => void): unknown; exit(code: number): unknown };
   log?: (line: string) => void;
+  /** Builds the promise board (#18). Defaults to loadBoard; a test can inject one that fails. */
+  loadBoard?: (options: { sha: string | null }) => Board;
 }
 
 /** Stop taking requests, close every engine, then exit 0. */
@@ -57,7 +59,15 @@ export async function shutdown(server: Server, games: Games): Promise<void> {
 export async function start(env: Env, deps: StartDeps): Promise<{ server: Server; games: Games; config: Config }> {
   const config = readConfig(env);
   const games = createGames({ createEngine: deps.createEngine, maxEngines: config.maxEngines, idleMs: config.engineIdleMs });
-  const server = createServer({ version: config.version, games, promises: loadBoard({ sha: config.commit }) });
+  // The board fails on its own: if it can't be built, the game still runs and /promises answers 503.
+  let promises: Board | null;
+  try {
+    promises = (deps.loadBoard ?? loadBoard)({ sha: config.commit });
+  } catch (err) {
+    promises = null;
+    (deps.log ?? console.error)(`The promise board could not be built: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const server = createServer({ version: config.version, games, promises });
   await new Promise<void>((resolve) => server.listen(config.port, config.host, resolve));
   deps.log?.(`najdorf ${config.version} listening on http://${config.host}:${config.port} (at most ${config.maxEngines} engines)`);
   deps.proc.on("SIGTERM", () => {

@@ -1,6 +1,7 @@
 // The promise board (#18, D14): GET /promises, built from the requirements file and the test files.
 // Fixture requirement IDs (FR-900, NFR-901, ...) do not exist in the requirements file, so the
 // fixtures below are never counted as proof of a real promise, by this board or by unproven.ts.
+import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -12,6 +13,7 @@ import { unproven } from "../../../.claude/scripts/unproven.ts";
 import { GITHUB_REPO } from "../src/config.ts";
 import { createGames } from "../src/games.ts";
 import { type Board, buildBoard, findTaggedTests, loadBoard, renderBoard, TAG_PATTERN } from "../src/promises.ts";
+import { start, type StartDeps } from "../src/runtime.ts";
 import { scanTestFiles } from "../src/scan.ts";
 import { createServer } from "../src/server.ts";
 import { FakeEngines } from "./fake-engine.ts";
@@ -323,5 +325,56 @@ describe("the deployed app reads the requirements file", () => {
   it("render.yaml no longer ignores requirements/** so a recorded decision redeploys", () => {
     const yaml = readFileSync(join(findRoot(import.meta.dirname)!, "render.yaml"), "utf8");
     expect(yaml).not.toMatch(/^\s*-\s*requirements\/\*\*/m);
+  });
+});
+
+describe("the started app serves the board for the deployed commit", () => {
+  const DEPLOYED = "fedcba9876543210fedcba9876543210fedcba98";
+
+  async function startApp(env: Record<string, string>, extra: Partial<StartDeps> = {}) {
+    const proc = Object.assign(new EventEmitter(), { exit: (_code: number) => undefined });
+    const logs: string[] = [];
+    const app = await start({ PORT: "0", HOST: "127.0.0.1", ...env }, { createEngine: new FakeEngines().factory, proc, log: (l) => logs.push(l), ...extra });
+    cleanup = async () => {
+      await app.games.closeAll();
+      await new Promise<void>((resolve) => app.server.close(() => resolve()));
+    };
+    return { base: `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`, logs };
+  }
+
+  it("[FR-32.c] with RENDER_GIT_COMMIT set, the started app links proving tests at that full commit", async () => {
+    const { base } = await startApp({ RENDER_GIT_COMMIT: DEPLOYED });
+    const html = await (await fetch(`${base}/promises`)).text();
+    expect(html).toContain(`<a href="${GITHUB_REPO}/blob/${DEPLOYED}/`);
+    expect(html).not.toContain(`${GITHUB_REPO}/blob/main/`);
+  });
+
+  it("[FR-32.d] with RENDER_GIT_COMMIT set, the started app shows the short commit linked to that full commit", async () => {
+    const { base } = await startApp({ RENDER_GIT_COMMIT: DEPLOYED });
+    const html = await (await fetch(`${base}/promises`)).text();
+    expect(html).toContain(`<a href="${GITHUB_REPO}/commit/${DEPLOYED}">${DEPLOYED.slice(0, 7)}</a>`);
+    expect(html).not.toContain("dev (not a deployed commit)");
+  });
+
+  it("when the board cannot be built, the app still starts: health is ok, the game page serves, /promises answers 503, and the error is logged", async () => {
+    const { base, logs } = await startApp(
+      { RENDER_GIT_COMMIT: DEPLOYED },
+      {
+        loadBoard: () => {
+          throw new Error("fixture: no requirements file");
+        },
+      },
+    );
+    const health = await fetch(`${base}/api/health`);
+    expect(health.status).toBe(200);
+    expect(await health.json()).toEqual({ ok: true, version: DEPLOYED.slice(0, 7) });
+    expect((await fetch(`${base}/`)).status).toBe(200);
+    const res = await fetch(`${base}/promises`);
+    expect(res.status).toBe(503);
+    expect(res.headers.get("content-type")).toMatch(/^text\/plain/);
+    const body = await res.text();
+    expect(body.trim().split("\n")).toHaveLength(1);
+    expect(body).toMatch(/promise board could not be built/i);
+    expect(logs.join("\n")).toContain("fixture: no requirements file");
   });
 });

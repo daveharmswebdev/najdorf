@@ -11,8 +11,11 @@ export interface ServerOptions {
   version: string;
   /** The games this server plays. Defaults to games against the real engine. */
   games?: Games;
-  /** The promise board served at /promises (#18). Defaults to the board of this checkout, with no deployed commit. */
-  promises?: Board;
+  /**
+   * The promise board served at /promises (#18). Defaults to the board of this checkout, with no
+   * deployed commit. null: it could not be built, and /promises answers 503.
+   */
+  promises?: Board | null;
 }
 
 const escape = (s: string): string =>
@@ -127,7 +130,13 @@ type Route = { methods: string[]; handle: (req: IncomingMessage, res: ServerResp
 export function createServer({ version, games = createGames({ createEngine: () => createEngine() }), promises }: ServerOptions): Server {
   const html = page(version);
   // Built once: the deployed files don't change while the server runs.
-  const promisesHtml = renderBoard(promises ?? loadBoard({ sha: null }));
+  let promisesHtml: string | null = null;
+  try {
+    const board = promises === undefined ? loadBoard({ sha: null }) : promises;
+    if (board) promisesHtml = renderBoard(board);
+  } catch (err) {
+    console.error(`The promise board could not be built: ${err instanceof Error ? err.message : String(err)}`);
+  }
 
   function route(path: string): Route | null {
     if (path === "/api/health") {
@@ -142,7 +151,10 @@ export function createServer({ version, games = createGames({ createEngine: () =
     if (path === "/promises") {
       return {
         methods: ["GET", "HEAD"],
-        handle: (_q, res) => void res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(promisesHtml),
+        handle: (_q, res) =>
+          promisesHtml === null
+            ? text(res, 503, "The promise board could not be built; the game still works.\n")
+            : void res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(promisesHtml),
       };
     }
     const asset = ASSETS[path];
