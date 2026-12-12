@@ -93,9 +93,9 @@ label { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; mi
 input[type="radio"] { accent-color: var(--text); width: 18px; height: 18px; margin: 0; }
 select { font: inherit; font-size: 15px; min-height: 44px; max-width: 100%; padding: 0 10px; border-radius: 6px; border: 1px solid var(--muted); background: var(--surface); color: var(--text); cursor: pointer; }
 button { font-family: var(--font-sans); font-size: 15px; font-weight: 500; line-height: 1.2; min-height: 44px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--muted); background: var(--surface); color: var(--text); cursor: pointer; }
-button:hover:not(:disabled) { background: var(--surface-2); }
+button:not(.square):hover:not(:disabled) { background: var(--surface-2); }
 button[type="submit"] { background: var(--primary-bg); border-color: var(--primary-bg); color: var(--primary-text); }
-button[type="submit"]:hover:not(:disabled) { background: var(--primary-bg); filter: brightness(1.15); }
+button[type="submit"]:hover:not(:disabled) { background: var(--primary-bg); text-decoration: underline; text-underline-offset: 3px; }
 button:disabled { background: var(--surface-2); border-color: var(--border); color: var(--muted); cursor: not-allowed; }
 #start { max-width: 36rem; }
 #start > label { margin-bottom: .5rem; }
@@ -107,11 +107,11 @@ button:disabled { background: var(--surface-2); border-color: var(--border); col
 .board-wrap { flex: 999 1 18rem; max-width: 40rem; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 #board { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; aspect-ratio: 1; border: 1px solid var(--board-edge); border-radius: 4px; overflow: hidden; }
 .square { border: 0; padding: 0; margin: 0; min-width: 0; min-height: 0; border-radius: 0; font-size: min(8.5vw, 3rem); line-height: 1; cursor: pointer; color: var(--piece-black); }
-.square:hover:not(:disabled) { filter: brightness(0.97); }
 .square.light { background: var(--board-light); }
 .square.dark { background: var(--board-dark); }
-.square.last { box-shadow: inset 0 0 0 100vmax var(--board-last), inset 0 0 0 2px var(--board-last-ring); }
-.square.selected { box-shadow: inset 0 0 0 100vmax var(--board-selected-tint), inset 0 0 0 4px var(--board-selected-ring); }
+/* box-shadow paints its first layer on top, so each ring comes before the tint it sits on. */
+.square.last { box-shadow: inset 0 0 0 2px var(--board-last-ring), inset 0 0 0 100vmax var(--board-last); }
+.square.selected { box-shadow: inset 0 0 0 4px var(--board-selected-ring), inset 0 0 0 100vmax var(--board-selected-tint); }
 .square:focus-visible { outline: 3px dashed var(--board-focus); outline-offset: -7px; }
 .material { min-height: 1.6rem; font-size: 1.15rem; line-height: 1.6rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; color: var(--muted); }
 .material .balance { font-size: .9rem; color: var(--muted); font-weight: 600; }

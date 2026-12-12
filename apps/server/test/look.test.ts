@@ -1,6 +1,6 @@
 // The look (NFR-19): one set of named colour tokens in app.css, light and dark, carried over from the
 // old chess tutor's modern edition; no stray colours; contrast computed from the tokens; visible focus.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createGames } from "../src/games.ts";
@@ -13,13 +13,27 @@ import {
   strayColoursInHtml,
   strayColoursInScript,
   strayColoursInStylesheet,
+  type Kind,
   type Theme,
+  combinations,
+  ringsUnderTints,
+  strayColoursInOtherStylesheet,
+  TOKENS_END,
 } from "./look.ts";
 
 const file = (rel: string): string => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8");
 const CSS = file("public/app.css");
-const SCRIPTS = ["public/app.js", "public/board.js"];
-const PAGE_SOURCES = ["src/server.ts", "src/promises.ts"];
+// Every file that can put a colour on the pages, found by listing, so a new one is checked too.
+const inDir = (dir: string, ext: string): string[] =>
+  readdirSync(new URL(`../${dir}/`, import.meta.url))
+    .filter((f) => f.endsWith(ext) && !f.endsWith(".d.ts"))
+    .sort()
+    .map((f) => `${dir}/${f}`);
+const STYLESHEETS = inDir("public", ".css");
+const SCRIPTS = inDir("public", ".js");
+/** Server sources that write HTML (a page, a fragment, or a style). */
+const emitsHtml = (src: string): boolean => /<(?:!DOCTYPE|html|head|body|main|div|p|span|section|table|tr|td|ul|ol|li|a|h[1-6]|style|meta|svg)\b/i.test(src);
+const PAGE_SOURCES = inDir("src", ".ts").filter((f) => emitsHtml(file(f)));
 
 let base = "";
 let close: () => Promise<void> = async () => {};
@@ -43,6 +57,20 @@ const served = async (path: string): Promise<string> => {
 };
 
 describe("NFR-19.a: every colour is a named token", () => {
+  it("[NFR-19.a] the files checked are found by listing: every stylesheet and script in public/ and every server source that writes HTML", () => {
+    expect(STYLESHEETS).toContain("public/app.css");
+    expect(SCRIPTS).toEqual(expect.arrayContaining(["public/app.js", "public/board.js"]));
+    expect(PAGE_SOURCES).toEqual(expect.arrayContaining(["src/server.ts", "src/promises.ts"]));
+    expect(PAGE_SOURCES).not.toContain("src/material.ts");
+  });
+
+  it("[NFR-19.a] app.css alone holds the tokens block; any other stylesheet holds no tokens block and no colour literal", () => {
+    for (const sheet of STYLESHEETS.filter((f) => f !== "public/app.css")) expect(strayColoursInOtherStylesheet(file(sheet)), sheet).toEqual([]);
+    expect(strayColoursInOtherStylesheet(".x { color: var(--text); }")).toEqual([]);
+    expect(strayColoursInOtherStylesheet(".x { color: tomato; border: 1px solid #ccc; }")).toEqual(["tomato", "#ccc"]);
+    expect(() => strayColoursInOtherStylesheet(CSS)).toThrow(/only app.css/);
+  });
+
   it("[NFR-19.a] the stylesheet has one tokens block and no colour literal outside it", async () => {
     expect(strayColoursInStylesheet(CSS)).toEqual([]);
     // The stylesheet the server serves is that file.
@@ -67,10 +95,43 @@ describe("NFR-19.a: every colour is a named token", () => {
     };
     expect(rule(".square.light")).toContain("var(--board-light)");
     expect(rule(".square.dark")).toContain("var(--board-dark)");
-    expect(rule(".square.last")).toMatch(/var\(--board-last\)[\s\S]*var\(--board-last-ring\)/);
-    expect(rule(".square.selected")).toMatch(/var\(--board-selected-tint\)[\s\S]*var\(--board-selected-ring\)/);
+    expect(rule(".square.last")).toMatch(/var\(--board-last-ring\)[\s\S]*var\(--board-last\)/);
+    expect(rule(".square.selected")).toMatch(/var\(--board-selected-ring\)[\s\S]*var\(--board-selected-tint\)/);
     expect(rule("#board")).toContain("var(--board-edge)");
     expect(rule(".square:focus-visible")).toContain("var(--board-focus)");
+  });
+
+  it("[NFR-19.a] the tokens block holds only the :root custom properties, light and dark; a rule placed inside it fails the check", () => {
+    const inside = CSS.replace(TOKENS_END, `.x { color: red; background: #fff; }\n${TOKENS_END}`);
+    expect(() => strayColoursInStylesheet(inside)).toThrow(/tokens block/);
+    const rootRule = CSS.replace("color-scheme: light dark;", "color-scheme: light dark;\n  color: #fff;");
+    expect(() => strayColoursInStylesheet(rootRule)).toThrow(/tokens block/);
+    const darkRule = CSS.replace(TOKENS_END, `@media (prefers-color-scheme: dark) { body { background: black; } }\n${TOKENS_END}`);
+    expect(() => strayColoursInStylesheet(darkRule)).toThrow(/tokens block/);
+  });
+
+  it("[NFR-19.a] system colours and colour-changing filters count as stray colours", () => {
+    expect(strayColoursInStylesheet(`${CSS}\n.x { color: CanvasText; background: Canvas; }`)).toEqual(["CanvasText", "Canvas"]);
+    expect(strayColoursInStylesheet(`${CSS}\n.x { border-color: ButtonBorder; outline-color: Highlight; }`)).toEqual(["ButtonBorder", "Highlight"]);
+    expect(strayColoursInStylesheet(`${CSS}\n.x:hover { filter: brightness(1.15); }`)).toEqual(["filter: brightness(1.15)"]);
+    expect(strayColoursInStylesheet(`${CSS}\n.x { backdrop-filter: invert(1) hue-rotate(90deg); }`)).toEqual(["backdrop-filter: invert(1) hue-rotate(90deg)"]);
+    expect(strayColoursInStylesheet(`${CSS}\n.x { transition: background .2s; filter: none; }`)).toEqual([]);
+    expect(strayColoursInHtml(`<p style="color: GrayText">x</p>`)).toEqual(["GrayText"]);
+  });
+
+  it("[NFR-19.a] a script colour passed through a variable, Object.assign, a bracketed style property, or a theme-color meta tag is caught", () => {
+    expect(strayColoursInScript(`const c = "red";\nel.style.color = c;`)).toEqual(expect.arrayContaining(["red", "style write: el.style.color = c"]));
+    expect(strayColoursInScript(`const c = "#eedab5"; paint(c);`)).toEqual(["#eedab5"]);
+    expect(strayColoursInScript(`const c = 'rgb(1, 2, 3)'; paint(c);`)).toEqual(["rgb(1, 2, 3)"]);
+    expect(strayColoursInScript("const c = `ButtonFace`; paint(c);")).toEqual(["ButtonFace"]);
+    expect(strayColoursInScript(`Object.assign(el.style, { background: "var(--board-light)" });`)).toEqual(["style write: Object.assign(el.style"]);
+    expect(strayColoursInScript(`el.style["color"] = "var(--text)";`)).toEqual(["style write: el.style["]);
+    expect(strayColoursInScript(`el.style.setProperty("color", pick);`)).toEqual(["style write: el.style.setProperty(\"color\", pick)"]);
+    // The game's own words for the two sides are not colours unless written into a style.
+    expect(strayColoursInScript(`if (game.color === "white") side = "black";`)).toEqual([]);
+    expect(strayColoursInScript(`el.style.color = "var(--text)";`)).toEqual([]);
+    expect(strayColoursInHtml(`<meta name="theme-color" content="#f7f4ec">`)).toEqual(["#f7f4ec"]);
+    expect(strayColoursInHtml(`<meta content="#1a1916" name="theme-color" media="(prefers-color-scheme: dark)">`)).toEqual(["#1a1916"]);
   });
 
   it("[NFR-19.a] the check fails on a stray colour literal in a stylesheet, an inline style, a colour attribute or a script", () => {
@@ -87,7 +148,7 @@ describe("NFR-19.a: every colour is a named token", () => {
     expect(strayColoursInHtml(`<p style="color: var(--text)">White to move</p>`)).toEqual([]);
     expect(strayColoursInScript(`cell.style.background = "gold";`)).toEqual(["gold"]);
     expect(strayColoursInScript(`cell.style.setProperty("--x", "#eedab5");`)).toEqual(["#eedab5"]);
-    expect(strayColoursInScript(`const c = "rgb(1, 2, 3)";`)).toEqual(["rgb("]);
+    expect(strayColoursInScript(`const c = "rgb(1, 2, 3)";`)).toEqual(["rgb(1, 2, 3)"]);
     expect(strayColoursInScript(`cell.style.background = "var(--board-light)"; // see #board`)).toEqual([]);
   });
 });
@@ -177,7 +238,6 @@ describe("NFR-19.c: the device's light or dark setting, no switch", () => {
   });
 });
 
-type Kind = "text" | "non-text";
 interface Pair {
   fg: string;
   /** Background tokens top first, ending with an opaque one. */
@@ -203,10 +263,12 @@ const PAIRS: Pair[] = [
   { fg: "--primary-text", bg: ["--primary-bg"], kind: "text", where: "primary button" },
   { fg: "--accent", bg: ["--surface-2"], kind: "non-text", where: "focus ring on a hovered button" },
   { fg: "--accent-soft-text", bg: ["--accent-soft-bg"], kind: "text", where: "latest move" },
-  // The promise board's status bars, on a --surface card.
+  // The promise board's status bars, between the --surface card and the page (muted and accent on --bg are above).
   { fg: "--text", bg: ["--surface"], kind: "non-text", where: "status bar: proven" },
   { fg: "--muted", bg: ["--surface"], kind: "non-text", where: "status bar: signed off" },
   { fg: "--accent", bg: ["--surface"], kind: "non-text", where: "status bar: not yet proven" },
+  { fg: "--text", bg: ["--bg"], kind: "non-text", where: "status bar: proven, against the page" },
+  { fg: "--primary-bg", bg: ["--surface"], kind: "non-text", where: "primary button's edge in its card" },
   // The board: pieces are text on every square state; highlights and focus are marks on every square.
   ...BOARD_SQUARES.flatMap((sq): Pair[] => [
     { fg: "--piece-black", bg: sq, kind: "text", where: "piece on a square" },
@@ -221,6 +283,49 @@ const PAIRS: Pair[] = [
     { fg: "--board-focus", bg: ["--board-selected-tint", ...sq], kind: "non-text", where: "focus ring on the selected square" },
   ]),
 ];
+// Where each rule's colours sit, when the rule does not paint its own background: the backgrounds
+// that element is shown on (top first). Board squares: plain, last move, selected, on either square colour.
+const ON_PAGE = [["--bg"]];
+const ON_CARD = [["--surface"]];
+const ON_PAGE_OR_CARD = [["--bg"], ["--surface"]];
+const SQUARE_STATES = BOARD_SQUARES.flatMap((sq) => [sq, ["--board-last", ...sq], ["--board-selected-tint", ...sq]]);
+const CONTEXTS: Record<string, string[][]> = {
+  a: ON_PAGE_OR_CARD, // footer and page links; test links on promise cards
+  ":focus-visible": ON_PAGE_OR_CARD, // the ring sits 2px outside the control, on the page or its card
+  ".note": ON_PAGE_OR_CARD, // in the start card; on the promise board's page
+  legend: ON_CARD, // in the start card
+  'input[type="radio"]': ON_CARD,
+  select: ON_PAGE_OR_CARD, // border, outside the select
+  button: ON_PAGE_OR_CARD, // border, outside the button: controls in the side card, promotion on the page
+  'button[type="submit"]': ON_CARD, // its border is its fill; it sits in the start card
+  "#info": ON_PAGE,
+  ".material": ON_PAGE,
+  ".material .balance": ON_PAGE,
+  "#comments": ON_CARD,
+  "#message.error": ON_PAGE,
+  footer: ON_PAGE,
+  ".saved-games th": ON_CARD,
+  ".promises .id": ON_PAGE_OR_CARD, // in a requirement heading on the page; in a criterion card
+  ".promises .criterion": ON_PAGE, // its status bar, outside the card
+  ".promises .criterion.proven": ON_PAGE_OR_CARD, // the bar between the page and the card
+  ".promises .criterion.signed-off": ON_PAGE_OR_CARD,
+  ".promises .criterion.not-proven": ON_PAGE_OR_CARD,
+  ".square": SQUARE_STATES,
+  ".square:focus-visible": SQUARE_STATES,
+  ".square.last": BOARD_SQUARES,
+  ".square.selected": BOARD_SQUARES,
+};
+// Rules that paint only a background: the text colours set elsewhere that sit on it.
+const INHERITED: Record<string, string[]> = {
+  "button:not(.square):hover:not(:disabled)": ["--text"],
+  'button[type="submit"]:hover:not(:disabled)': ["--primary-text"],
+  ".panel": ["--text"],
+  ".square.light": ["--piece-black"],
+  ".square.dark": ["--piece-black"],
+  ".square.last": ["--piece-black"],
+  ".square.selected": ["--piece-black"],
+  ".promises .criterion": ["--text"],
+};
 // Colour uses that carry no meaning of their own, so no contrast promise: dividers, the board's frame, shadows.
 const DECORATIVE = new Set(["--border", "--border-strong", "--board-edge", "--shadow"]);
 
@@ -235,21 +340,39 @@ describe("NFR-19.d: contrast computed from the tokens", () => {
   it("[NFR-19.d] every non-text mark that carries meaning is at least 3:1 in the light theme", () => expect(below("light", "non-text", 3)).toEqual([]));
   it("[NFR-19.d] every non-text mark that carries meaning is at least 3:1 in the dark theme", () => expect(below("dark", "non-text", 3)).toEqual([]));
 
-  it("[NFR-19.d] the pairs cover every colour the stylesheet uses: text colours as text, marks as non-text, fills as backgrounds", () => {
-    const { rest } = splitStylesheet(CSS);
-    const uses = (props: RegExp): Set<string> =>
-      new Set([...rest.matchAll(new RegExp(`(?:^|[;{\\s])(?:${props.source})\\s*:([^;}]*)`, "g"))].flatMap((m) => [...m[1]!.matchAll(/var\((--[\w-]+)\)/g)].map((v) => v[1]!)));
-    const asText = new Set(PAIRS.filter((p) => p.kind === "text").map((p) => p.fg));
-    const asMark = new Set(PAIRS.filter((p) => p.kind === "non-text").map((p) => p.fg));
-    const asBg = new Set(PAIRS.flatMap((p) => p.bg));
-    const textColours = uses(/color/);
-    const marks = uses(/border(?:-[a-z]+)*|outline(?:-color)?|box-shadow|accent-color/);
-    const fills = uses(/background(?:-color)?/);
-    expect([...textColours].filter((t) => !asText.has(t))).toEqual([]);
-    expect([...marks].filter((t) => !asMark.has(t) && !DECORATIVE.has(t) && !asBg.has(t))).toEqual([]);
-    expect([...fills].filter((t) => !asBg.has(t) && !DECORATIVE.has(t))).toEqual([]);
-    expect(textColours.size).toBeGreaterThan(3);
-    expect(marks.size).toBeGreaterThan(3);
+  const covered = (css: string) => {
+    const { combos, undeclared } = combinations(splitStylesheet(css).rest, CONTEXTS, INHERITED, DECORATIVE);
+    const key = (c: { fg: string; bg: string[]; kind: Kind }): string => `${c.kind} ${c.fg} on ${c.bg.join(" over ")}`;
+    const listed = new Set(PAIRS.map(key));
+    return { combos, undeclared, missing: [...new Set(combos.filter((c) => !listed.has(key(c))).map((c) => `${c.selector}: ${key(c)}`))] };
+  };
+
+  it("[NFR-19.d] every (colour, background) combination the stylesheet uses, rule by rule, is a measured pair", () => {
+    const { combos, undeclared, missing } = covered(CSS);
+    expect(undeclared).toEqual([]);
+    expect(missing).toEqual([]);
+    expect(combos.filter((c) => c.kind === "text").length).toBeGreaterThan(20);
+    expect(combos.filter((c) => c.kind === "non-text").length).toBeGreaterThan(20);
+  });
+
+  it("[NFR-19.d] the combination check fails on a rule that adds an unmeasured pair or a colour with no known background", () => {
+    expect(covered(`${CSS}\n.x { color: var(--muted); background: var(--accent-soft-bg); }`).missing).toEqual([
+      ".x: text --muted on --accent-soft-bg",
+    ]);
+    expect(covered(`${CSS}\n.x { border: 1px solid var(--accent-soft-text); background: var(--surface-2); }`).missing).toEqual([
+      ".x: non-text --accent-soft-text on --surface-2",
+    ]);
+    expect(covered(`${CSS}\n.x { box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 100vmax var(--board-last); }`).undeclared).toEqual([".x"]);
+    expect(covered(`${CSS}\n.y { color: var(--text); }`).undeclared).toEqual([".y"]);
+    // A token used as a background elsewhere is no free pass as a mark.
+    expect(covered(`${CSS}\n.square.light { background: var(--board-light); border: 2px solid var(--surface); }`).missing).toContain(".square.light: non-text --surface on --board-light");
+  });
+
+  it("[NFR-19.d] board rings are painted on top of their tints, so the measured ring over its tint is what shows", () => {
+    expect(ringsUnderTints(splitStylesheet(CSS).rest)).toEqual([]);
+    // The order at fcc9904 (tint first) hid the ring under the translucent tint.
+    expect(ringsUnderTints(".square.last { box-shadow: inset 0 0 0 100vmax var(--board-last), inset 0 0 0 2px var(--board-last-ring); }")).toEqual([".square.last"]);
+    expect(ringsUnderTints(".square.selected { box-shadow: inset 0 0 0 100vmax var(--board-selected-tint), inset 0 0 0 4px var(--board-selected-ring); }")).toEqual([".square.selected"]);
   });
 });
 
