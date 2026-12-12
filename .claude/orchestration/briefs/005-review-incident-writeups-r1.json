@@ -1,0 +1,22 @@
+{
+  "brief_id": "005-review-incident-writeups-r1",
+  "agent": "reviewer",
+  "issue": 8,
+  "base_sha": "e70512b",
+  "scratch_dir": "/private/tmp/claude-501/s/120467511298/scratchpad/005-review-incident-writeups-r1",
+  "objective": "Review the commit range 304b030..e70512b (branch worktree-agent-aa233ce92a3f68e58) produced by checks-agent for brief 004-incident-writeups-r1. Return findings (blocking/major/minor, file:line, evidence) on: correctness bugs; whether each test tagged [NFR-16.b] really proves it (would fail if the promise broke); brief rules nothing covers; contract violations (files outside scope, new dependencies, network calls in the check). Done means NFR-16.b has a verdict: proven, weakly proven, or not proven.",
+  "criteria": [
+    "NFR-16.b"
+  ],
+  "contract": "The implementation brief is .claude/orchestration/briefs/004-incident-writeups-r1.json at the repo root (its objective and contract list the exact rules). Scope was scripts/checks/**, .github/workflows/incident.yml, .github/ISSUE_TEMPLATE/**.\nThe spoke worktree is .claude/worktrees/agent-aa233ce92a3f68e58. Read files there or with git show e70512b:<path>.\nCoordinator measurements at e70512b: pnpm test 188 passed; typecheck clean; secrets.ts: no secrets, 89 files.\nFiles changed: .github/ISSUE_TEMPLATE/incident.md, .github/workflows/incident.yml, scripts/checks/incident.ts, scripts/checks/test/incident.test.ts.\nSpecific questions: (1) incident.yml: is the job condition contains(github.event.issue.labels.*.name, 'incident') correct for the labeled event and for an issue opened from the template; could the comment step inject issue text into a shell? (2) The concurrency group with cancel-in-progress: can it cancel a run that should have commented? (3) The COMMENT regex /<!--[\\s\\S]*?(?:-->|$)/g without the m flag: does $ behave as intended (end of input)?",
+  "scope": [],
+  "negative": [
+    "Read-only: do not edit, commit, or run anything that writes to the repo."
+  ],
+  "rubric": [
+    "Every finding has file:line and evidence (a quote or a command output); no speculation.",
+    "NFR-16.b gets a verdict on its tagged tests."
+  ],
+  "concurrency": null,
+  "round": 1
+}

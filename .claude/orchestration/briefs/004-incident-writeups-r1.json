@@ -1,0 +1,31 @@
+{
+  "brief_id": "004-incident-writeups-r1",
+  "agent": "checks-agent",
+  "issue": 8,
+  "base_sha": "304b030",
+  "scratch_dir": "/private/tmp/claude-501/s/120467511298/scratchpad/004-incident-writeups-r1",
+  "objective": "Make every production incident write-up visible and checked. Build three things: (1) .github/ISSUE_TEMPLATE/incident.md, a GitHub issue template (front matter: name, about, title prefix \"Incident: \", labels: incident) whose body has exactly four second-level headings, in this order: \"## What happened\", \"## Who was affected\", \"## What was done\", \"## What prevents a repeat\", each followed by a one-line plain-language prompt in an HTML comment. (2) scripts/checks/incident.ts, shaped like scripts/checks/pr-note.ts: a pure exported checkIncident(body) returning {ok, message} that fails, with one plain line naming what to fix, when any of the four headings is missing or its section is empty (HTML comments and whitespace do not count as content); and a main(args, out) CI entry that reads a GitHub issues event file, exits 0 with a line saying it is not an incident when the issue does not carry the incident label, and otherwise exits 0 or 1 by checkIncident on .issue.body. (3) .github/workflows/incident.yml: on issues types [opened, edited, labeled], one job named \"Incident write-up has its four sections\" that runs only when the issue has the incident label, checks out, sets up Node from .nvmrc, runs node --no-warnings scripts/checks/incident.ts \"$GITHUB_EVENT_PATH\", and on failure posts the check output as one comment on the issue with gh issue comment (permissions: contents read, issues write; GH_TOKEN from github.token). Done: tagged [NFR-16.b] tests show a filled-in write-up passes, each missing or empty section fails, the template itself carries the incident label and all four headings in order, the CI entry skips non-incident issues and fails an incident issue missing a section, and the workflow file triggers on issues and runs the same entry point.",
+  "criteria": [
+    "NFR-16.b"
+  ],
+  "contract": "Premises checked by the coordinator at base 304b030:\n- `pnpm test`: 178 passed; `pnpm typecheck`, `pnpm req check` clean.\n- .github/ holds only workflows/ci.yml; there is no ISSUE_TEMPLATE folder and no incident.yml yet. ci.yml runs `node --no-warnings scripts/checks/pr-note.ts \"$GITHUB_EVENT_PATH\"` in a pr-note job; follow that pattern. Leave ci.yml unchanged.\n- Tests live in scripts/checks/test/*.test.ts and are picked up by the root vitest run; scripts/tsconfig.json typechecks scripts/.\n- The repository has no `incident` label yet; the coordinator creates it on GitHub after landing. Do not call GitHub.\n- NFR-16 reads: \"Every production incident gets an issue with the `incident` label and four plain sections: what happened, who was affected, what was done, what prevents a repeat.\"\n- A GitHub issues event file carries .issue.body (string or null) and .issue.labels (array of objects with .name). A null body is a write-up with every section missing.\n- Heading match: tolerate case and trailing whitespace (\"## what happened  \"), but require level-2 headings. Extra sections after the four are allowed.\n- No YAML parser is installed and none may be added: test the workflow and the template front matter with plain text assertions on the file contents.",
+  "contract_files": [
+    "scripts/checks/pr-note.ts"
+  ],
+  "scope": [
+    "scripts/checks/**",
+    ".github/workflows/incident.yml",
+    ".github/ISSUE_TEMPLATE/**"
+  ],
+  "negative": [
+    "Do not edit files outside scope: not ci.yml, not packages/requirements, not root files or the lockfile.",
+    "No new dependencies. The check itself makes no network calls; only the workflow step that posts the comment talks to GitHub."
+  ],
+  "rubric": [
+    "Tests first (red then green), each named with [NFR-16.b], in scripts/checks/test/incident.test.ts.",
+    "pnpm test and pnpm typecheck clean from the repo root; pnpm req check clean; node --no-warnings scripts/checks/secrets.ts exits 0 at your head.",
+    "files_changed lists every file changed in 304b030..your head. Commit message names NFR-16.b and #8."
+  ],
+  "concurrency": "None: the only other open work (#6, #7) waits for the next session and touches apps/ and packages/engine/.",
+  "round": 1
+}

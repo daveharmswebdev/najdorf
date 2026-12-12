@@ -20,3 +20,12 @@
 {"ts":"2026-12-12T15:45:56.061Z","event":"coordinator_verdict","brief_id":"003-slice-0-checks-r2","agent":"checks-agent","verdict":"accepted","reason":"gate green (174), diff read: three targeted fixes each with red-first tagged test","tokens":84953,"duration_ms":67313}
 {"ts":"2026-12-12T15:45:56.062Z","event":"shipped","issue":1,"pr":2}
 {"ts":"2026-12-12T18:03:00.960Z","event":"bash_denied","agent_type":"coordinator","rule":"requirements-files"}
+{"ts":"2026-12-12T18:05:16.651Z","event":"dispatch","subagent_type":"checks-agent","brief_id":"004-incident-writeups-r1","base_sha":"304b030","criteria":["NFR-16.b"],"spoke":true}
+{"ts":"2026-12-12T18:05:16.855Z","event":"agent_complete","subagent_type":"checks-agent","brief_id":"004-incident-writeups-r1","agent_id":"aa233ce92a3f68e58","status":"async_launched","contract":"pending"}
+{"ts":"2026-12-12T18:07:18.112Z","event":"return_valid","agent_id":"aa233ce92a3f68e58","agent_type":"checks-agent","via":"handback"}
+{"ts":"2026-12-12T18:07:55.490Z","event":"dispatch","subagent_type":"reviewer","brief_id":"005-review-incident-writeups-r1","base_sha":"e70512b","criteria":["NFR-16.b"],"spoke":true}
+{"ts":"2026-12-12T18:07:55.583Z","event":"agent_complete","subagent_type":"reviewer","brief_id":"005-review-incident-writeups-r1","agent_id":"a352554894015cf08","status":"async_launched","contract":"pending"}
+{"ts":"2026-12-12T18:08:48.316Z","event":"return_invalid","agent_id":"a352554894015cf08","agent_type":"reviewer","attempt":1,"errors":["/requirements/0: must have required property 'evidence'"]}
+{"ts":"2026-12-12T18:09:03.915Z","event":"return_valid","agent_id":"a352554894015cf08","agent_type":"reviewer","via":"handback"}
+{"ts":"2026-12-12T18:09:23.194Z","event":"coordinator_verdict","brief_id":"004-incident-writeups-r1","agent":"checks-agent","verdict":"accepted","reason":"gate re-run green, evidence tests read","tokens":36074,"duration_ms":121544}
+{"ts":"2026-12-12T18:09:23.219Z","event":"coordinator_verdict","brief_id":"005-review-incident-writeups-r1","agent":"reviewer","verdict":"accepted","reason":"no blocking findings; 3 minor filed as #10, label created","tokens":30868,"duration_ms":68506}
