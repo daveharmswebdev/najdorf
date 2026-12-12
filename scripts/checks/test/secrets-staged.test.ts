@@ -5,7 +5,7 @@
 // Every secret-looking string below is built at runtime by joining parts, so this file itself
 // passes the scan. Never write one out whole.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,14 +40,20 @@ function write(root: string, path: string, content: string | Buffer): void {
   writeFileSync(join(root, path), content);
 }
 
-/** A throwaway git repository with one commit holding `committed`. */
-function repo(committed: Record<string, string> = { "README.md": "hello\n" }): string {
+/** A throwaway git repository with no commits. */
+function emptyRepo(): string {
   const root = mkdtempSync(join(tmpdir(), "secrets-staged-"));
   roots.push(root);
   git(root, "init", "-q");
   git(root, "config", "user.name", "Test");
   git(root, "config", "user.email", "test@example.invalid");
   git(root, "config", "commit.gpgsign", "false");
+  return root;
+}
+
+/** A throwaway git repository with one commit holding `committed`. */
+function repo(committed: Record<string, string> = { "README.md": "hello\n" }): string {
+  const root = emptyRepo();
   for (const [path, content] of Object.entries(committed)) write(root, path, content);
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "base");
@@ -188,5 +194,129 @@ describe("secrets --staged: scan what is about to be committed", () => {
     const r = run(root, "--stagd");
     expect(r.code).toBe(2);
     expect(r.out).toContain("usage: node --no-warnings scripts/checks/secrets.ts [--staged]");
+  });
+
+  it("scans a regular file holding a key that replaces a committed symlink (a typechange)", () => {
+    const root = repo({ "README.md": "hello\n", "target.txt": "nothing\n" });
+    symlinkSync("target.txt", join(root, "link"));
+    git(root, "add", "link");
+    git(root, "commit", "-q", "-m", "link");
+    unlinkSync(join(root, "link"));
+    write(root, "link", `const k = "${KEY}";\n`);
+    git(root, "add", "link");
+    const r = run(root, "--staged");
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("link:1: Anthropic API key");
+  });
+
+  it("reports a committed .env turned into a symlink (a typechange)", () => {
+    const root = repo({ "README.md": "hello\n", ".env": "A=1\n", "target.txt": "nothing\n" });
+    unlinkSync(join(root, ".env"));
+    symlinkSync("target.txt", join(root, ".env"));
+    git(root, "add", ".env");
+    const r = run(root, "--staged");
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(".env:1: tracked .env file");
+  });
+
+  it("reports a newly staged .env symlink as a tracked .env file, without reading through it", () => {
+    const root = repo({ "README.md": "hello\n", "target.txt": `const k = "${KEY}";\n` });
+    mkdirSync(join(root, "d"));
+    symlinkSync("../target.txt", join(root, "d", ".env"));
+    git(root, "add", "d/.env");
+    const r = run(root, "--staged");
+    expect(r.code).toBe(1);
+    expect(r.out).toBe(
+      "d/.env:1: tracked .env file\n1 possible secret in staged files. Remove it, take the value from an environment variable, and rotate any real key.\n",
+    );
+  });
+
+  it("does not report a staged deletion of a file that held a secret, nor of a .env file", () => {
+    const root = repo({ "README.md": "hello\n", "leak.ts": `const k = "${KEY}";\n` });
+    // Committing a .env needs a second commit: the fixture repo committed it on purpose.
+    write(root, ".env", `X=${KEY}\n`);
+    git(root, "add", ".env");
+    git(root, "commit", "-q", "-m", "env");
+    git(root, "rm", "-q", "leak.ts", ".env");
+    expect(run(root, "--staged")).toEqual({
+      code: 0,
+      out: "No secrets found: scanned 0 staged files, skipped 0 (binary or over 1 MiB).\n",
+    });
+  });
+
+  it("catches a staged secret in the initial commit, when there is no HEAD yet", () => {
+    const root = emptyRepo();
+    write(root, "ok.ts", "export const ok = 1;\n");
+    write(root, "src/config.ts", `export const KEY = "${KEY}";\n`);
+    git(root, "add", "-A");
+    const r = run(root, "--staged");
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("src/config.ts:1: Anthropic API key");
+  });
+});
+
+describe("secrets --staged inside a real pre-commit hook", () => {
+  /** A repository whose pre-commit hook runs the staged scan, exactly as .githooks/pre-commit does. */
+  function hookedRepo(committed: Record<string, string>): string {
+    const root = repo(committed);
+    const hooks = mkdtempSync(join(tmpdir(), "secrets-hooks-"));
+    roots.push(hooks);
+    const hook = join(hooks, "pre-commit");
+    // No env scrubbing here: git sets GIT_INDEX_FILE for the hook and the scan must honor it.
+    writeFileSync(hook, `#!/bin/sh\nexec "${process.execPath}" --no-warnings "${SCRIPT}" --staged\n`);
+    chmodSync(hook, 0o755);
+    git(root, "config", "core.hooksPath", hooks);
+    return root;
+  }
+
+  /** Runs `git commit` from the cleaned outer environment; returns the exit code and output. */
+  function commit(root: string, ...args: string[]): { code: number; out: string } {
+    try {
+      const out = execFileSync("git", ["commit", "-q", "-m", "change", ...args], {
+        cwd: root,
+        env: cleanEnv(),
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      return { code: 0, out };
+    } catch (e) {
+      const err = e as { status: number; stdout: string; stderr: string };
+      return { code: err.status, out: `${err.stdout}${err.stderr}` };
+    }
+  }
+
+  const head = (root: string): string =>
+    execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, env: cleanEnv(), encoding: "utf8" }).trim();
+
+  it("refuses `git commit -a` when an unstaged edit to a tracked file adds a secret", () => {
+    const root = hookedRepo({ "README.md": "hello\n", "a.ts": "export const a = 1;\n" });
+    const before = head(root);
+    write(root, "a.ts", `export const a = 1;\nexport const KEY = "${KEY}";\n`);
+    const r = commit(root, "-a");
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain("a.ts:2: Anthropic API key");
+    expect(r.out).not.toContain(BODY);
+    expect(head(root)).toBe(before);
+  });
+
+  it("`git commit <path>` refuses a secret in that path", () => {
+    const root = hookedRepo({ "README.md": "hello\n", "a.ts": "export const a = 1;\n" });
+    const before = head(root);
+    write(root, "a.ts", `export const KEY = "${KEY}";\n`);
+    const r = commit(root, "a.ts");
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain("a.ts:1: Anthropic API key");
+    expect(head(root)).toBe(before);
+  });
+
+  it("`git commit <path>` ignores a secret staged only in a file the partial commit leaves out", () => {
+    const root = hookedRepo({ "README.md": "hello\n", "a.ts": "export const a = 1;\n", "b.ts": "export const b = 1;\n" });
+    const before = head(root);
+    write(root, "b.ts", `export const KEY = "${KEY}";\n`);
+    git(root, "add", "b.ts");
+    write(root, "a.ts", "export const a = 2;\n");
+    const r = commit(root, "a.ts");
+    expect(r).toEqual({ code: 0, out: "" });
+    expect(head(root)).not.toBe(before);
   });
 });

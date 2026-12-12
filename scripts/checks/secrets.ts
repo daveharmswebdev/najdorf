@@ -4,7 +4,7 @@
 //   node --no-warnings scripts/checks/secrets.ts --staged   (the pre-commit hook: staged content only)
 //
 // The full scan reads every file `git ls-files` lists. The staged scan (issue #3) reads only the
-// paths staged for commit (added, copied, modified or renamed; not deleted), taking each one's
+// paths staged for commit (every staged entry except a deletion, typechanges included), taking each one's
 // content from the index, never the working copy. Both apply the same rules, and both skip binary
 // files and files over 1 MiB. Each finding is reported as path:line and the kind of secret; the
 // matched value is never printed. Exit 1 on any finding, 2 on an unknown argument, else 0.
@@ -147,8 +147,9 @@ export function trackedFiles(cwd: string): { paths: string[]; files: TrackedFile
 }
 
 /**
- * Lists the paths staged for commit in the git repository holding `cwd` (added, copied, modified
- * or renamed; a deleted path is not there to leak) and reads each one's STAGED blob from the index,
+ * Lists the paths staged for commit in the git repository holding `cwd`: every staged entry except
+ * a deletion (a deleted path is not there to leak), so a typechange (a symlink replaced by a regular
+ * file, or a .env turned into a symlink) is scanned too, and reads each one's STAGED blob from the index,
  * never the working copy. Binary and oversized blobs are counted as skipped; symlinks and
  * submodules are not read, as in the full scan.
  */
@@ -159,7 +160,7 @@ export function stagedFiles(cwd: string): { paths: string[]; files: TrackedFile[
   // second path (the new one) for a rename or copy.
   const raw = execFileSync(
     "git",
-    ["diff", "--cached", "--raw", "--no-abbrev", "-z", "--diff-filter=ACMR"],
+    ["diff", "--cached", "--raw", "--no-abbrev", "-z", "--diff-filter=d"],
     { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   ).split("\0");
   const entries: { path: string; mode: string; blob: string }[] = [];
