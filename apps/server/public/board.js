@@ -1,9 +1,17 @@
 // The page's logic that does not touch the DOM (#6): what to draw from a game state the server
 // returned, and how a move is sent. app.js draws what these return; the tests drive them with a
 // stub fetch. Nothing here decides legality: the server does.
+//
+// Reconnecting (NFR-14.e): a request the server can't answer (fetch rejects, or 502/503/504 from
+// the proxy in front of it) is "unreachable": the page says it is reconnecting and retries the
+// game with backoff, without limit. Only a 404 for the game ("missing") offers a new game.
 
 const FILES = "abcdefgh";
-const OVER = { checkmate: "Checkmate", stalemate: "Stalemate", draw: "Draw" };
+const OVER = { checkmate: "Checkmate", stalemate: "Stalemate", draw: "Draw", abandoned: "Abandoned" };
+const GAME_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** What the page says while the server can't be reached. */
+export const RECONNECTING = "Reconnecting…";
 
 /** The pieces on the board, by square ("e4" -> "P"), from a FEN. */
 export function piecesFrom(fen) {
@@ -62,13 +70,170 @@ export function view(state) {
     }
   }
   let message = "";
-  if (state.status !== "playing") {
+  if (state.status === "abandoned") {
+    message = "Abandoned: you left this game to start another.";
+  } else if (state.status !== "playing") {
     const winner = state.result === "1-0" ? "White" : state.result === "0-1" ? "Black" : null;
     message = `${OVER[state.status]}. ${winner ? `${winner} wins` : "Drawn"} (${state.result}).`;
   } else if (state.turn === state.color) {
     message = "Your move.";
   }
-  return { squares, moveRows: moveRows(state.moves), message, material: materialView(state.material, state.color) };
+  return {
+    squares,
+    moveRows: moveRows(state.moves),
+    message,
+    material: materialView(state.material, state.color),
+    commentRows: commentRows(state.moves, state.comments ?? []),
+  };
+}
+
+/** The comments of a saved game, each labelled with the move it follows: "2. g4: …", "2... Qh4#: …". */
+export function commentRows(moves, comments) {
+  return comments.map(({ ply, text }) => {
+    if (ply <= 0) return `Start: ${text}`;
+    const number = Math.ceil(ply / 2);
+    const label = ply % 2 === 1 ? `${number}. ${moves[ply - 1] ?? ""}` : `${number}... ${moves[ply - 1] ?? ""}`;
+    return `${label.trimEnd()}: ${text}`;
+  });
+}
+
+/** The game a page address names: /games/<id>, or the old /?game=<id>; null for none. */
+export function gameIdFromLocation(pathname, search) {
+  const m = /^\/games\/([^/]+)\/?$/.exec(pathname);
+  const id = m ? m[1] : new URLSearchParams(search).get("game");
+  return id !== null && GAME_ID.test(id) ? id : null;
+}
+
+/**
+ * What a response (or a fetch that threw) means for the page: "ok" (2xx), "missing" (404: the game
+ * doesn't exist), "unreachable" (no answer, or 502/503/504 from the proxy), "failing" (any other
+ * 5xx: the server is up but in trouble, worth retrying), "refused" (any other 4xx).
+ */
+export function classify(outcome) {
+  if (outcome instanceof Error || !outcome || typeof outcome.status !== "number") return "unreachable";
+  if (outcome.ok) return "ok";
+  if (outcome.status === 404) return "missing";
+  if (outcome.status === 502 || outcome.status === 503 || outcome.status === 504) return "unreachable";
+  if (outcome.status >= 500) return "failing";
+  return "refused";
+}
+
+/** What the page says while the server answers with an error it may recover from (a 500). */
+export const SERVER_TROUBLE = "The server ran into a problem; trying again…";
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function errorOf(res) {
+  try {
+    const data = await res.json();
+    if (data && data.error) return data.error;
+  } catch {
+    // not JSON
+  }
+  return `The server answered ${res.status}.`;
+}
+
+/**
+ * Send a request until the server gives an answer worth acting on: while it is unreachable or
+ * failing, say so (onReconnecting) and try again after `sleep`, 1 s doubling to 10 s, without limit.
+ * Resolves to { kind, res } with kind "ok", "missing" or "refused".
+ */
+async function untilAnswered(send, { sleep = wait, onReconnecting = () => undefined, firstDelay = 1000, maxDelay = 10000 }) {
+  let delay = firstDelay;
+  for (;;) {
+    let res;
+    try {
+      res = await send();
+    } catch (err) {
+      res = err instanceof Error ? err : new Error(String(err));
+    }
+    const kind = classify(res);
+    if (kind === "ok" || kind === "missing" || kind === "refused") return { kind, res };
+    onReconnecting(kind === "unreachable" ? RECONNECTING : SERVER_TROUBLE);
+    await sleep(delay);
+    delay = Math.min(delay * 2, maxDelay);
+  }
+}
+
+/**
+ * Open a game: GET it, retrying while the server can't be reached or fails (untilAnswered).
+ * Resolves to { outcome: "ok", state }, { outcome: "missing" } (offer a new game), or
+ * { outcome: "refused", error }.
+ */
+export async function loadGame({ fetchFn, id, ...retry }) {
+  for (;;) {
+    const { kind, res } = await untilAnswered(() => fetchFn(`/api/games/${encodeURIComponent(id)}`, { method: "GET", headers: {} }), retry);
+    if (kind === "missing") return { outcome: "missing" };
+    if (kind === "refused") return { outcome: "refused", error: await errorOf(res) };
+    try {
+      return { outcome: "ok", state: await res.json() };
+    } catch {
+      // a body cut off on the way: ask again
+      (retry.onReconnecting ?? (() => undefined))(RECONNECTING);
+      await (retry.sleep ?? wait)(retry.firstDelay ?? 1000);
+    }
+  }
+}
+
+/** Open the game with this id and show it (the page's controller; app.js passes the DOM effects). */
+export async function openGameById(id, { showGame, showStart, showError, ...rest }) {
+  const out = await loadGame({ id, ...rest });
+  if (out.outcome === "ok") {
+    showGame(out.state);
+  } else if (out.outcome === "missing") {
+    // The only answer that offers a new game: the server says this game doesn't exist (NFR-14.e).
+    showStart();
+    showError("There is no game at that address any more; start a new one.");
+  } else {
+    showStart();
+    showError(`Could not open that game: ${out.error}`);
+  }
+  return out.outcome;
+}
+
+/**
+ * What the page does when it loads: open the game its address names (/games/<id>, or the old
+ * /?game=<id>, rewritten through replaceUrl), or show the start form when it names none.
+ * Resolves to "start", "ok", "missing" or "refused".
+ */
+export async function openGame({ location, replaceUrl = () => undefined, ...effects }) {
+  const id = gameIdFromLocation(location.pathname, location.search);
+  if (!id) {
+    effects.showStart();
+    return "start";
+  }
+  if (location.pathname !== `/games/${id}`) replaceUrl(`/games/${encodeURIComponent(id)}`);
+  return openGameById(id, effects);
+}
+
+/**
+ * Start a new game from the start form. A game the player left in progress (pendingAbandon) is
+ * abandoned first (FR-5.a): retried while the server can't be reached or fails; settled by 2xx,
+ * 404 (gone) or 409 (already over). Any other refusal shows the error, keeps it pending and creates
+ * nothing. Resolves to { pendingAbandon, state }: the abandon still owed, and the new game or null.
+ */
+export async function startNewGame({ fetchFn, pendingAbandon, color, strength, showGame, showError, replaceUrl = () => undefined, ...retry }) {
+  if (pendingAbandon) {
+    const { kind, res } = await untilAnswered(
+      () => fetchFn(`/api/games/${encodeURIComponent(pendingAbandon)}/abandon`, { method: "POST", headers: {} }),
+      retry,
+    );
+    if (kind === "refused" && res.status !== 409) {
+      showError(`Your last game could not be closed, so no new game was started: ${await errorOf(res)}`);
+      return { pendingAbandon, state: null };
+    }
+  }
+  // Sent once, not retried: a lost answer could otherwise start two games. The player can press again.
+  let state;
+  try {
+    state = await call(fetchFn, "POST", "/api/games", { color, strength });
+  } catch (err) {
+    showError(err.kind === "unreachable" ? "The server can't be reached, so the new game was not started; please try again." : err.message);
+    return { pendingAbandon: null, state: null };
+  }
+  replaceUrl(`/games/${encodeURIComponent(state.id)}`);
+  showGame(state);
+  return { pendingAbandon: null, state };
 }
 
 const isWhite = (piece) => piece === piece.toUpperCase();
@@ -90,20 +255,33 @@ export function isPromotion(pieces, from, to) {
   return isWhite(target) !== white;
 }
 
+/** An error carrying what classify() said about the failed request. */
+class RequestError extends Error {
+  constructor(message, kind) {
+    super(message);
+    this.kind = kind;
+  }
+}
+
 async function call(fetchFn, method, path, body) {
   const init = { method, headers: {} };
   if (body !== undefined) {
     init.headers["content-type"] = "application/json";
     init.body = JSON.stringify(body);
   }
-  const res = await fetchFn(path, init);
+  let res;
+  try {
+    res = await fetchFn(path, init);
+  } catch (err) {
+    throw new RequestError(err instanceof Error ? err.message : String(err), "unreachable");
+  }
   let data = null;
   try {
     data = await res.json();
   } catch {
     // not JSON: the status line below says what happened
   }
-  if (!res.ok) throw new Error((data && data.error) || `The server answered ${res.status}.`);
+  if (!res.ok) throw new RequestError((data && data.error) || `The server answered ${res.status}.`, classify(res));
   return data;
 }
 
@@ -115,18 +293,22 @@ export function api(fetchFn, method, path, body) {
 /**
  * Send a request that changes the game (a move, a takeback). On success, the state the server
  * returned. On refusal, the server's message and the game as the server now has it (re-fetched),
- * so a refused move leaves the board as it was. `state` is null only if the re-fetch fails too.
+ * so a refused move leaves the board as it was. `state` is null only if the re-fetch fails too;
+ * `unreachable` is true when that was because the server can't be reached: the page then
+ * reconnects (loadGame) instead of showing an error.
  */
 export async function submit(fetchFn, method, path, body, gameId) {
   try {
-    return { state: await call(fetchFn, method, path, body), error: null };
+    return { state: await call(fetchFn, method, path, body), error: null, unreachable: false };
   } catch (err) {
     let state = null;
+    let unreachable = false;
     try {
       state = await call(fetchFn, "GET", `/api/games/${encodeURIComponent(gameId)}`);
-    } catch {
+    } catch (again) {
       // keep state null: the caller keeps what it last drew
+      unreachable = again instanceof RequestError && again.kind === "unreachable";
     }
-    return { state, error: err.message };
+    return { state, error: err.message, unreachable };
   }
 }

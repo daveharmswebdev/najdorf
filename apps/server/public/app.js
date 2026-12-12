@@ -1,13 +1,17 @@
 // The game page (#6). Plain ES module, no build step. The server decides everything: legality,
 // the position and the move list. This script draws the state the API returns (through board.js)
 // and sends the player's clicks; after every request it redraws from the server's answer.
-import { api, isPromotion, materialView, piecesFrom, submit, view } from "/board.js";
+// A game's address is /games/<id> (NFR-14.d). While the server can't be reached the page says it is
+// reconnecting and keeps retrying; it offers a new game only when the server says the game doesn't
+// exist (NFR-14.e). Starting a new game while one is in progress abandons it (FR-5.a).
+import { isPromotion, materialView, openGame, openGameById, piecesFrom, RECONNECTING, startNewGame, submit, view } from "/board.js";
 
 const $ = (id) => document.getElementById(id);
 const form = $("start");
 const gameView = $("game");
 const boardEl = $("board");
 const movesEl = $("moves");
+const commentsEl = $("comments");
 const infoEl = $("info");
 const messageEl = $("message");
 const promotionEl = $("promotion");
@@ -21,6 +25,7 @@ let game = null; // the last state the server returned
 let selected = null; // the square of the piece the player picked
 let pendingPromotion = null; // { from, to } while the promotion choice is open
 let busy = false;
+let toAbandon = null; // the id of a game in progress the player left with "New game"
 
 const fetchFn = (path, init) => fetch(path, init);
 const isMine = (piece) => piece && (game.color === "white" ? piece === piece.toUpperCase() : piece === piece.toLowerCase());
@@ -83,16 +88,51 @@ function render(state) {
       return li;
     }),
   );
+  commentsEl.replaceChildren(
+    ...drawn.commentRows.map((row) => {
+      const li = document.createElement("li");
+      li.textContent = row;
+      return li;
+    }),
+  );
+  commentsEl.hidden = drawn.commentRows.length === 0;
+  takebackButton.hidden = game.status === "abandoned"; // a saved, abandoned game is read-only
   setMessage(drawn.message);
+}
+
+/** What board.js's controller does to the page: the DOM effects it is given. */
+const effects = {
+  fetchFn,
+  onReconnecting: (text) => setMessage(text),
+  showGame: (state) => render(state),
+  showStart: () => showStart(),
+  showError: (text) => setMessage(text, true),
+};
+
+/**
+ * Open a game by id, retrying while the server can't be reached or fails. Only a game the server
+ * says doesn't exist brings back the start form (decided in board.js: openGameById).
+ */
+async function open(id) {
+  busy = true;
+  await openGameById(id, effects);
+  busy = false;
 }
 
 async function request(method, path, body) {
   busy = true;
   takebackButton.disabled = true;
   setMessage("The bot is thinking…");
-  const { state, error } = await submit(fetchFn, method, path, body, game.id);
-  busy = false;
+  const { state, error, unreachable } = await submit(fetchFn, method, path, body, game.id);
   takebackButton.disabled = false;
+  if (unreachable) {
+    // The move may or may not have arrived: draw whatever the server has once it answers again.
+    setMessage(RECONNECTING);
+    busy = false;
+    await open(game.id);
+    return;
+  }
+  busy = false;
   if (state) render(state);
   else drawBoard();
   if (error) setMessage(error, true);
@@ -137,12 +177,14 @@ function showStart() {
   game = null;
   gameView.hidden = true;
   form.hidden = false;
-  history.replaceState(null, "", location.pathname);
+  history.replaceState(null, "", "/");
   setMessage("");
 }
 
 $("new-game").addEventListener("click", () => {
-  if (!busy) showStart();
+  if (busy) return;
+  if (game && game.status === "playing") toAbandon = game.id;
+  showStart();
 });
 
 form.addEventListener("submit", async (e) => {
@@ -150,23 +192,24 @@ form.addEventListener("submit", async (e) => {
   if (busy) return;
   busy = true;
   setMessage("Starting…");
-  try {
-    const state = await api(fetchFn, "POST", "/api/games", { color: form.color.value, strength: Number(form.strength.value) });
-    history.replaceState(null, "", `?game=${encodeURIComponent(state.id)}`);
-    busy = false;
-    render(state);
-  } catch (err) {
-    busy = false;
-    setMessage(err.message, true);
-  }
+  // The game left in progress is abandoned (and saved) before the next one starts; until the server
+  // confirms it, it stays pending and no new game is created (board.js: startNewGame).
+  const out = await startNewGame({
+    ...effects,
+    pendingAbandon: toAbandon,
+    color: form.color.value,
+    strength: Number(form.strength.value),
+    replaceUrl: (url) => history.replaceState(null, "", url),
+  });
+  toAbandon = out.pendingAbandon;
+  busy = false;
 });
 
-const id = new URLSearchParams(location.search).get("game");
-if (id) {
-  api(fetchFn, "GET", `/api/games/${encodeURIComponent(id)}`).then(render, (err) => {
-    showStart();
-    setMessage(`Could not reopen that game: ${err.message}`, true);
-  });
-} else {
-  showStart();
-}
+busy = true;
+void openGame({
+  ...effects,
+  location: { pathname: location.pathname, search: location.search },
+  replaceUrl: (url) => history.replaceState(null, "", url),
+}).finally(() => {
+  busy = false;
+});

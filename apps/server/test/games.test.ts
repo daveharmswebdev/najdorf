@@ -90,7 +90,7 @@ describe("idle release", () => {
 });
 
 describe("stored games", () => {
-  it("are capped, dropping the least recently used game without an engine", async () => {
+  it("are capped in memory, dropping the least recently used game without an engine, which is then read back from the store", async () => {
     const { games } = setup({ maxGames: 3 });
     const a = await games.create({ color: "white", strength: 1400 });
     const b = await games.create({ color: "white", strength: 1400 });
@@ -98,8 +98,10 @@ describe("stored games", () => {
     await games.get(a.id); // a is now more recent than b
     const d = await games.create({ color: "white", strength: 1400 });
     expect(games.stats().games).toBe(3);
-    await expect(games.get(b.id)).rejects.toMatchObject({ status: 404 });
     for (const g of [a, c, d]) expect((await games.get(g.id)).fen).toBe(START_FEN);
+    expect(games.stats().games).toBe(3); // b was the one dropped from memory
+    expect((await games.get(b.id)).fen).toBe(START_FEN);
+    expect(games.stats().games).toBe(3);
   });
 
   it("never drop a game that holds an engine; when every stored game does, a new game is refused", async () => {

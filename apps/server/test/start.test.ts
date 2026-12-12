@@ -1,6 +1,9 @@
 // NFR-13.a: one command from the repo root runs the app.
 import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
@@ -16,7 +19,8 @@ async function freePort(): Promise<number> {
 
 it("[NFR-13.a] `pnpm start` from the repo root serves the app: /api/health answers ok, and SIGTERM stops it", async () => {
   const port = await freePort();
-  const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(port), HOST: "127.0.0.1" };
+  const dataDir = mkdtempSync(join(tmpdir(), "najdorf-start-"));
+  const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(port), HOST: "127.0.0.1", DATA_DIR: dataDir };
   delete env.RENDER_GIT_COMMIT; // so the version is "dev", as locally
   const child = spawn("pnpm", ["start"], {
     cwd: root,
@@ -44,4 +48,5 @@ it("[NFR-13.a] `pnpm start` from the repo root serves the app: /api/health answe
   }
   await exited;
   await expect(fetch(`http://127.0.0.1:${port}/api/health`)).rejects.toThrow();
+  rmSync(dataDir, { recursive: true, force: true });
 }, 30_000);
