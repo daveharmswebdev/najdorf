@@ -2201,6 +2201,13 @@
           "change": "amended",
           "ref": "A12",
           "legacy": true
+        },
+        {
+          "version": 3,
+          "date": "2026-12-12",
+          "change": "amended",
+          "state": "proposed",
+          "text": "Every FR and NFR in `requirements/requirements.json` carries its client wording (a group and a label) or a reason it is excluded, and every dashboard event code in its `events` list has a label. The wording is written by a person, never generated. CI checks it and fails on a missing, stale or duplicate entry. Each requirement's wording records a fingerprint of the requirement text it was reviewed against, and CI fails when that text has changed since, until a person re-reads the wording and re-stamps it."
         }
       ],
       "title": "Requirement catalog",
@@ -2413,6 +2420,13 @@
           "change": "amended",
           "ref": "A10",
           "legacy": true
+        },
+        {
+          "version": 3,
+          "date": "2026-12-12",
+          "change": "amended",
+          "state": "proposed",
+          "text": "Dashboard secrets: `OPS_STATS_TOKEN` (FR-29) and `DEMO_TOKEN` (FR-28) are runtime environment variables on the server; a feature whose secret is unset is off. The dashboard lives in this repository (`apps/dashboard`) and reads `requirements/requirements.json` at the deployed commit, so client wording needs no mirror and no cross-repository token."
         }
       ],
       "sources": [
@@ -2421,7 +2435,8 @@
         "NFR-12",
         "NFR-16",
         "NFR-18"
-      ]
+      ],
+      "criteria": []
     },
     {
       "id": "IR-11",

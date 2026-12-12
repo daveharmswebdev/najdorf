@@ -775,16 +775,18 @@ Logs never contain secrets, chat text or anything a player typed. Game IDs and U
 <a id="NFR-18"></a>
 ### NFR-18 · Requirement catalog
 
-`docs/glossary.json` holds the client wording for every FR, NFR and dashboard event code (`config/ops-events.json`), or a reason it is excluded. It is written by a person, never generated. CI checks it against `docs/requirements.md` and the event-code list, and fails on a missing, stale or duplicate entry (daveharmswebdev/chess-tutor#83). Each requirement's entry records a fingerprint of the requirement text its wording was reviewed against, and CI also fails when that text has changed since, until a person re-reads the wording and re-stamps it (daveharmswebdev/chess-tutor#110). *Added by A10, 2026-11-19; amended by A12, 2026-11-28.*
+`docs/glossary.json` holds the client wording for every FR, NFR and dashboard event code (`config/ops-events.json`), or a reason it is excluded. It is written by a person, never generated. CI checks it against `docs/requirements.md` and the event-code list, and fails on a missing, stale or duplicate entry (#83). Each requirement's entry records a fingerprint of the requirement text its wording was reviewed against, and CI also fails when that text has changed since, until a person re-reads the wording and re-stamps it (#110). *Added by A10, 2026-11-19; amended by A12, 2026-11-28.*
 
 - **Lifecycle:** accepted
 - **Sources:** [BR-6](#BR-6)
 - **Not shown to the client:** Internal process: how this list is kept current.
+- **Proposed amendment** (v3, 2026-12-12; not a promise until accepted):
+  - New text: Every FR and NFR in `requirements/requirements.json` carries its client wording (a group and a label) or a reason it is excluded, and every dashboard event code in its `events` list has a label. The wording is written by a person, never generated. CI checks it and fails on a missing, stale or duplicate entry. Each requirement's wording records a fingerprint of the requirement text it was reviewed against, and CI fails when that text has changed since, until a person re-reads the wording and re-stamps it.
 - **Acceptance criteria:**
   - **NFR-18.a** Every FR and NFR has client wording (a group and a label) or a reason it is excluded, and every dashboard event code has a label.
   - **NFR-18.b** CI fails on a missing, stale or duplicate wording entry.
   - **NFR-18.c** Each requirement's wording records the fingerprint of the text it was reviewed against, and CI fails when the text has changed since, until a person re-reads the wording and re-stamps it.
-- **History:** v1 2026-11-19 added (A10) · v2 2026-11-28 amended (A12)
+- **History:** v1 2026-11-19 added (A10) · v2 2026-11-28 amended (A12) · v3 2026-12-12 amended, proposed
 
 <a id="infrastructure"></a>
 ## Infrastructure requirements
@@ -875,11 +877,13 @@ The model ID is set per environment in versioned config and pinned to an exact m
 <a id="IR-10"></a>
 ### IR-10
 
-Dashboard secrets: `OPS_STATS_TOKEN` (FR-29) and `DEMO_TOKEN` (FR-28) are runtime environment variables on the server; a feature whose secret is unset is off. A push to `main` sends a `repository_dispatch` with the merged commit to the dashboard repo, using a token stored only in Actions secrets (daveharmswebdev/chess-tutor#63). The merge ping also carries the glossary: the dashboard repo mirrors `docs/glossary.json` at the merged commit (NFR-18). *Added by A7, 2026-11-16; amended by A10, 2026-11-19.*
+Dashboard secrets: `OPS_STATS_TOKEN` (FR-29) and `DEMO_TOKEN` (FR-28) are runtime environment variables on the server; a feature whose secret is unset is off. A push to `main` sends a `repository_dispatch` with the merged commit to the dashboard repo, using a token stored only in Actions secrets (#63). The merge ping also carries the glossary: the dashboard repo mirrors `docs/glossary.json` at the merged commit (NFR-18). *Added by A7, 2026-11-16; amended by A10, 2026-11-19.*
 
 - **Lifecycle:** accepted
 - **Sources:** [FR-28](#FR-28), [FR-29](#FR-29), [NFR-12](#NFR-12), [NFR-16](#NFR-16), [NFR-18](#NFR-18)
-- **History:** v1 2026-11-16 added (A7) · v2 2026-11-19 amended (A10)
+- **Proposed amendment** (v3, 2026-12-12; not a promise until accepted):
+  - New text: Dashboard secrets: `OPS_STATS_TOKEN` (FR-29) and `DEMO_TOKEN` (FR-28) are runtime environment variables on the server; a feature whose secret is unset is off. The dashboard lives in this repository (`apps/dashboard`) and reads `requirements/requirements.json` at the deployed commit, so client wording needs no mirror and no cross-repository token.
+- **History:** v1 2026-11-16 added (A7) · v2 2026-11-19 amended (A10) · v3 2026-12-12 amended, proposed
 
 <a id="IR-11"></a>
 ### IR-11
