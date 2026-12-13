@@ -26,13 +26,58 @@ export function piecesFrom(fen) {
   return pieces;
 }
 
-/** The move list as numbered rows: ["1. e4 e5", "2. Nf3"]. */
-export function moveRows(moves) {
+/** The move list as a table, one row per move number: [{ number: "1.", white: "e4", black: "e5" }, …]. */
+export function moveTable(moves) {
   const rows = [];
   for (let i = 0; i < moves.length; i += 2) {
-    rows.push(`${i / 2 + 1}. ${moves[i]}${i + 1 < moves.length ? ` ${moves[i + 1]}` : ""}`);
+    rows.push({ number: `${i / 2 + 1}.`, white: moves[i], black: i + 1 < moves.length ? moves[i + 1] : null });
   }
   return rows;
+}
+
+/** The move list as numbered rows: ["1. e4 e5", "2. Nf3"]. */
+export function moveRows(moves) {
+  return moveTable(moves).map((r) => [r.number, r.white, r.black].filter(Boolean).join(" "));
+}
+
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+/** What the board shows before a game starts: the starting position from the chosen side, no game to play. */
+export function previewState(color) {
+  return {
+    id: "",
+    color,
+    strength: 0,
+    fen: START_FEN,
+    moves: [],
+    turn: "white",
+    status: "playing",
+    result: null,
+    lastMove: null,
+    material: { captured: { white: [], black: [] }, balance: { leader: null, pawns: 0 } },
+  };
+}
+
+const SIDE = { white: "White", black: "Black" };
+
+/**
+ * The words above the board and in the top bar, written by code from the game state (or null for no
+ * game): the small label ("Move 2 · White to play"), the headline, and the top bar's one-line
+ * summary. `strengthLabel` is the picker's own label for the game's strength.
+ */
+export function headline(state, strengthLabel) {
+  if (!state) return { label: "New game", title: "Pick a side and start a game.", summary: "No game in progress" };
+  const playing = state.status === "playing";
+  const summary = `You ${playing ? "have" : "had"} ${SIDE[state.color]} · Bot ${strengthLabel}`;
+  if (state.status === "abandoned") return { label: "Game abandoned", title: "This game was abandoned.", summary };
+  if (!playing) return { label: `Game over · ${state.result}`, title: view(state).message, summary };
+  const n = Number(state.fen.split(" ")[5]);
+  const label = `Move ${Number.isInteger(n) && n > 0 ? n : 1} · ${SIDE[state.turn]} to play`;
+  if (state.turn !== state.color) return { label, title: "The bot is thinking…", summary };
+  const last = state.moves.length - 1;
+  const botMoved = last >= 0 && (last % 2 === 0 ? "white" : "black") !== state.color;
+  const played = botMoved ? ` The bot played ${Math.floor(last / 2) + 1}${last % 2 === 0 ? "." : "…"}${state.moves[last]}.` : "";
+  return { label, title: `Your move.${played}`, summary };
 }
 
 /**
@@ -51,21 +96,24 @@ export function materialView(material, color) {
   return { top: strip(other), bottom: strip(color) };
 }
 
-/** What to draw for a game state: the 64 squares in display order (oriented to the player), the move rows, the status line, the material strips. */
+/** What to draw for a game state: the 64 squares in display order (oriented to the player), with their coordinates, the move rows, the status line, the material strips. */
 export function view(state) {
   const pieces = piecesFrom(state.fen);
   const ranks = state.color === "white" ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8];
   const files = state.color === "white" ? [...FILES] : [...FILES].reverse();
   const last = state.lastMove ? [state.lastMove.from, state.lastMove.to] : [];
   const squares = [];
-  for (const rank of ranks) {
-    for (const file of files) {
+  for (const [row, rank] of ranks.entries()) {
+    for (const [col, file] of files.entries()) {
       const square = file + rank;
       squares.push({
         square,
         piece: pieces[square] ?? null,
         light: (FILES.indexOf(file) + rank) % 2 === 0,
         last: last.includes(square),
+        // The coordinates: ranks down the left-hand file, files along the bottom rank, as the player sees them.
+        rankLabel: col === 0 ? String(rank) : null,
+        fileLabel: row === 7 ? file : null,
       });
     }
   }
@@ -81,6 +129,7 @@ export function view(state) {
   return {
     squares,
     moveRows: moveRows(state.moves),
+    moveTable: moveTable(state.moves),
     message,
     material: materialView(state.material, state.color),
     commentRows: commentRows(state.moves, state.comments ?? []),
@@ -210,9 +259,11 @@ export async function openGame({ location, replaceUrl = () => undefined, ...effe
  * Start a new game from the start form. A game the player left in progress (pendingAbandon) is
  * abandoned first (FR-5.a): retried while the server can't be reached or fails; settled by 2xx,
  * 404 (gone) or 409 (already over). Any other refusal shows the error, keeps it pending and creates
- * nothing. Resolves to { pendingAbandon, state }: the abandon still owed, and the new game or null.
+ * nothing. Once the old game is abandoned it is no longer playable, so if the new game then fails to
+ * start the page goes back to the start state (showStart) before showing the error (#31).
+ * Resolves to { pendingAbandon, state }: the abandon still owed, and the new game or null.
  */
-export async function startNewGame({ fetchFn, pendingAbandon, color, strength, showGame, showError, replaceUrl = () => undefined, ...retry }) {
+export async function startNewGame({ fetchFn, pendingAbandon, color, strength, showGame, showStart = () => undefined, showError, replaceUrl = () => undefined, ...retry }) {
   if (pendingAbandon) {
     const { kind, res } = await untilAnswered(
       () => fetchFn(`/api/games/${encodeURIComponent(pendingAbandon)}/abandon`, { method: "POST", headers: {} }),
@@ -228,6 +279,7 @@ export async function startNewGame({ fetchFn, pendingAbandon, color, strength, s
   try {
     state = await call(fetchFn, "POST", "/api/games", { color, strength });
   } catch (err) {
+    if (pendingAbandon) showStart();
     showError(err.kind === "unreachable" ? "The server can't be reached, so the new game was not started; please try again." : err.message);
     return { pendingAbandon: null, state: null };
   }

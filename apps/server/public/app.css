@@ -21,17 +21,26 @@
   --shadow: rgba(31, 29, 26, 0.18);
   --piece-white: #fffdf8;
   --piece-black: #1f1d1a;
+  /* The ring round the Bot and You rows' colour dots (#31): --muted moved just far enough to stand out
+     at 3:1 from the page and from both dot fills, so each dot is told apart in both themes. */
+  --side-dot-ring: #6e695f;
   /* The board (the old board-theme.ts): squares, frame, highlights and the arrow colour. The rings
-     mark the last move (red) and the selected piece (dark) at 3:1 or more on every square. */
+     mark the last move (red) and the selected piece (dark) at 3:1 or more on every square, the dark
+     squares' hatch lines included (#31: the last-move ring is a shade darker than the accent for that). */
   --board-light: #f6f1e6;
   --board-dark: #dcd1bc;
   --board-edge: #cfc6b4;
   --board-last: rgba(163, 38, 30, 0.16);
-  --board-last-ring: #a3261e;
+  --board-last-ring: #96231c;
   --board-selected-tint: rgba(31, 29, 26, 0.10);
   --board-selected-ring: #1f1d1a;
   --board-arrow: #a3261e;
   --board-focus: #1f1d1a;
+  /* The dark squares' hatch and the coordinates' colours on light and dark squares (#31, board-theme.ts:
+     hatch, lightNotation, darkNotation). */
+  --board-hatch: rgba(31, 29, 26, 0.16);
+  --board-coord-light: #8a7d63;
+  --board-coord-dark: #5f5648;
 
   --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -55,6 +64,7 @@
     --shadow: rgba(0, 0, 0, 0.45);
     --piece-white: #fffdf8;
     --piece-black: #1f1d1a;
+    --side-dot-ring: #989184;
     --board-light: #cbc0a9;
     --board-dark: #968871;
     --board-edge: #3a362f;
@@ -62,11 +72,14 @@
        piece under 4.5:1 and the ring under 3:1 on the mid-tone dark square: a lighter last-move
        tint, no selected tint, and darker rings. */
     --board-last: rgba(196, 74, 60, 0.12);
-    --board-last-ring: #5c120c;
+    --board-last-ring: #450e09;
     --board-selected-tint: transparent;
     --board-selected-ring: #1f1d1a;
     --board-arrow: #b8382b;
     --board-focus: #1f1d1a;
+    --board-hatch: rgba(20, 19, 17, 0.22);
+    --board-coord-light: #5e5444;
+    --board-coord-dark: #2a2620;
   }
 }
 /* tokens:end */
@@ -74,57 +87,107 @@
 * { box-sizing: border-box; }
 html { font-family: var(--font-sans); font-size: 16px; line-height: 1.5; background: var(--bg); color: var(--text); }
 body { margin: 0; background: var(--bg); color: var(--text); overflow-wrap: anywhere; }
-main { max-width: 1200px; margin: 0 auto; padding: 0 16px 32px; }
 a { color: var(--accent); text-underline-offset: 2px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-/* The headline, in the serif. */
-h1 { font-family: var(--font-serif); font-weight: 600; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.1; letter-spacing: -0.015em; margin: 28px 0 24px; }
 h2, h3 { font-family: var(--font-serif); font-weight: 600; line-height: 1.25; }
-.note { color: var(--muted); font-size: .9rem; }
+.note { color: var(--muted); font-size: .9rem; margin: 0; }
+.muted { color: var(--muted); margin: 0; }
+
+/* The page shell (the old app's PageShell): a slim top bar, then the headline and the page, 1200 px at most. */
+.top-bar { border-bottom: 1px solid var(--border); background: var(--bg); }
+.top-bar-inner, .page { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+.top-bar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 64px; padding-top: 8px; padding-bottom: 8px; }
+.app-name { margin: 0; font-family: var(--font-serif); font-weight: 600; font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; white-space: nowrap; color: var(--text); text-decoration: none; }
+.top-bar-summary { flex: 1 1 0; min-width: 0; margin: 0; color: var(--muted); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-bar-inner > button, .top-bar-inner > .button { margin-left: auto; }
+.page { padding-bottom: 32px; }
+
+/* The headline: a small accent label over the serif heading, and a muted deck. */
+.headline { margin: 28px 0 24px; }
+.headline-label { margin: 0 0 8px; color: var(--accent); }
+.headline-label, .panel h2 { font-family: var(--font-sans); font-weight: 600; font-size: 12px; line-height: 1.4; text-transform: uppercase; letter-spacing: 0.12em; }
+.headline-title { margin: 0; font-family: var(--font-serif); font-weight: 600; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.1; letter-spacing: -0.015em; }
+.headline-deck { margin: 8px 0 0; color: var(--muted); font-size: 16px; }
 
 /* Cards. */
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
+.panel h2 { margin: 0 0 12px; color: var(--muted); }
 
 /* Controls: secondary (outline) buttons, the select, radios; borders in --muted so they stand out at 3:1. */
-fieldset { border: 0; margin: 0 0 1rem; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; min-width: 0; }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; min-width: 0; }
 legend { float: left; margin-right: 8px; color: var(--muted); }
-label { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 44px; cursor: pointer; }
+label { display: inline-flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; min-height: 44px; cursor: pointer; }
 input[type="radio"] { accent-color: var(--text); width: 18px; height: 18px; margin: 0; }
 select { font: inherit; font-size: 15px; min-height: 44px; max-width: 100%; padding: 0 10px; border-radius: 6px; border: 1px solid var(--muted); background: var(--surface); color: var(--text); cursor: pointer; }
-button { font-family: var(--font-sans); font-size: 15px; font-weight: 500; line-height: 1.2; min-height: 44px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--muted); background: var(--surface); color: var(--text); cursor: pointer; }
-button:not(.square):hover:not(:disabled) { background: var(--surface-2); }
+button, .button { display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-sans); font-size: 15px; font-weight: 500; line-height: 1.2; min-height: 44px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--muted); background: var(--surface); color: var(--text); cursor: pointer; text-decoration: none; }
+button:not(.square):hover:not(:disabled), .button:hover { background: var(--surface-2); }
 button[type="submit"] { background: var(--primary-bg); border-color: var(--primary-bg); color: var(--primary-text); }
 button[type="submit"]:hover:not(:disabled) { background: var(--primary-bg); text-decoration: underline; text-underline-offset: 3px; }
 button:disabled { background: var(--surface-2); border-color: var(--border); color: var(--muted); cursor: not-allowed; }
-#start { max-width: 36rem; }
-#start > label { margin-bottom: .5rem; }
+[hidden] { display: none !important; }
 
-/* The game: board column and side panel, side by side when both fit, else one column. min-width 0
+/* The new-game card (the old NewGameControls): Play as, the bot's strength, Start game. */
+.new-game { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.new-game > label { color: var(--muted); }
+
+/* Play as: a two-part switch made of the two radios. Each radio is see-through over its half, so a
+   click or tap lands on it; the half after it shows the state. The arrow keys move between the halves. */
+.switch { display: inline-flex; border: 1px solid var(--muted); border-radius: 6px; background: var(--surface); }
+.switch .switch-option { position: relative; min-height: 42px; gap: 0; }
+.switch .switch-option input[type="radio"] { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.switch .switch-option span { display: flex; align-items: center; min-height: 42px; padding: 0 18px; font-size: 15px; font-weight: 500; color: var(--text); }
+.switch .switch-option:first-child span { border-radius: 5px 0 0 5px; }
+.switch .switch-option:last-child span { border-radius: 0 5px 5px 0; }
+.switch .switch-option input:not(:checked):hover + span { background: var(--surface-2); }
+.switch .switch-option input:checked + span { background: var(--primary-bg); color: var(--primary-text); font-weight: 600; }
+.switch .switch-option input:focus-visible + span { position: relative; z-index: 1; outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The game: board column and side column, side by side when both fit, else one column. min-width 0
    so nothing widens the page past a 320 px screen. */
-#info { margin: 0 0 1rem; color: var(--muted); }
-.play { display: flex; gap: 24px 32px; flex-wrap: wrap; align-items: flex-start; }
-.board-wrap { flex: 999 1 18rem; max-width: 40rem; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-#board { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; aspect-ratio: 1; border: 1px solid var(--board-edge); border-radius: 4px; overflow: hidden; }
-.square { border: 0; padding: 0; margin: 0; min-width: 0; min-height: 0; border-radius: 0; font-size: min(8.5vw, 3rem); line-height: 1; cursor: pointer; color: var(--piece-black); }
+.columns { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+.board-column { display: flex; flex-direction: column; gap: 4px; flex: 999 1 520px; max-width: 680px; min-width: 0; }
+.side { display: flex; flex-direction: column; gap: 16px; flex: 1 1 340px; min-width: 0; }
+
+/* The board: eight equal rows and columns of square squares. */
+#board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; aspect-ratio: 1; border: 1px solid var(--board-edge); border-radius: 4px; overflow: hidden; }
+.square { position: relative; display: block; border: 0; padding: 0; margin: 0; min-width: 0; min-height: 0; border-radius: 0; line-height: 1; cursor: pointer; }
 .square.light { background: var(--board-light); }
-.square.dark { background: var(--board-dark); }
+.square.dark { background-color: var(--board-dark); background-image: repeating-linear-gradient(135deg, var(--board-hatch) 0 1px, transparent 1px 6px); }
+.square .piece { display: block; width: 100%; height: 100%; pointer-events: none; }
+/* The coordinates (the old react-chessboard notation): the rank top left, the file bottom right. */
+.square .coord { position: absolute; font-size: clamp(9px, 1.6vw, 13px); line-height: 1; pointer-events: none; }
+.square .coord.rank { top: 3px; left: 3px; }
+.square .coord.file { bottom: 3px; right: 3px; }
+.square.light .coord { color: var(--board-coord-light); }
+.square.dark .coord { color: var(--board-coord-dark); }
 /* box-shadow paints its first layer on top, so each ring comes before the tint it sits on. */
 .square.last { box-shadow: inset 0 0 0 2px var(--board-last-ring), inset 0 0 0 100vmax var(--board-last); }
 .square.selected { box-shadow: inset 0 0 0 4px var(--board-selected-ring), inset 0 0 0 100vmax var(--board-selected-tint); }
 .square:focus-visible { outline: 3px dashed var(--board-focus); outline-offset: -7px; }
-.material { min-height: 1.6rem; font-size: 1.15rem; line-height: 1.6rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; color: var(--muted); }
-.material .balance { font-size: .9rem; color: var(--muted); font-weight: 600; }
-.side { flex: 1 1 16rem; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
-#moves { margin: 0; padding: 0 0 0 2.5rem; max-height: 24rem; overflow: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
-#moves li { white-space: pre-wrap; }
-#moves li:last-child { color: var(--accent-soft-text); background: var(--accent-soft-bg); border-radius: 4px; font-weight: 600; }
-#comments { margin: 0; padding-left: 2.5rem; font-family: var(--font-serif); font-style: italic; color: var(--muted); }
-.controls { display: flex; flex-wrap: wrap; gap: 8px; }
-#promotion { margin-top: 1rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-#promotion[hidden] { display: none; }
-#message { min-height: 1.5em; font-weight: 600; }
+
+/* The Bot and You rows (the old BoardSide): a dot in the side's piece colour with a --side-dot-ring ring, the
+   name, the bot's rating pill, then the captured pieces and +N. */
+.board-side { display: flex; align-items: center; gap: 8px; min-height: 1.6rem; min-width: 0; }
+.side-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--side-dot-ring); }
+.side-dot[data-piece="white"] { background: var(--piece-white); }
+.side-dot[data-piece="black"] { background: var(--piece-black); }
+.side-name { flex: none; font-weight: 600; }
+.rating-pill { flex: none; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 12px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.material { min-width: 0; font-size: 1.15rem; line-height: 1.6rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; color: var(--muted); }
+.material .balance { font-size: .9rem; color: var(--muted); }
+
+/* The status card and the Moves card. */
+.status p { margin: 0; font-weight: 600; }
+#message { min-height: 1.5em; }
 #message.error { color: var(--error); }
+#moves { display: flex; flex-direction: column; gap: 2px; list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
+#moves li { display: grid; grid-template-columns: 36px minmax(0, 6rem) minmax(0, 6rem); gap: 2px 8px; align-items: baseline; }
+#moves .move-no { color: var(--muted); }
+#moves .ply { justify-self: start; min-width: 0; max-width: 100%; padding: 1px 6px; border-radius: 4px; }
+#moves .ply.current { color: var(--accent-soft-text); background: var(--accent-soft-bg); font-weight: 600; }
+#comments { margin: 12px 0 0; padding-left: 2.5rem; font-family: var(--font-serif); font-style: italic; color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#promotion { margin-top: 12px; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 footer { max-width: 1200px; margin: 0 auto 2rem; padding: 12px 16px 0; border-top: 1px solid var(--border); color: var(--muted); font-size: .85rem; }
 
 /* Saved games (/games): a card; the table scrolls sideways on a narrow screen instead of the page. */
@@ -134,7 +197,6 @@ footer { max-width: 1200px; margin: 0 auto 2rem; padding: 12px 16px 0; border-to
 .saved-games th { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 
 /* The promise board (/promises). Long IDs and test names wrap (body: overflow-wrap). */
-.promises main { max-width: 60rem; }
 .promises .id { color: var(--muted); font-size: .8rem; font-weight: normal; font-family: ui-monospace, monospace; }
 .promises .totals { font-size: 1.1rem; }
 .promises h2 { margin: 2rem 0 .5rem; padding-bottom: .25rem; border-bottom: 1px solid var(--border); }
@@ -147,8 +209,15 @@ footer { max-width: 1200px; margin: 0 auto 2rem; padding: 12px 16px 0; border-to
 .promises .status { margin: .25rem 0 0; font-size: .9rem; font-weight: 600; }
 .promises .tests { margin: .1rem 0 0; padding-left: 1.25rem; font-size: .85rem; }
 
+/* Phones and narrow windows (the old breakpoints): the summary on its own line, smaller margins. */
 @media (max-width: 760px) {
-  h1 { margin: 20px 0 16px; }
+  .top-bar-inner { min-height: 56px; }
+  .app-name { font-size: 22px; }
+  .top-bar-summary { order: 3; flex-basis: 100%; }
+  .headline { margin: 20px 0 16px; }
+  .columns { gap: 24px; }
   .panel { padding: 16px; }
-  .play { gap: 24px; }
+}
+@media (max-width: 374px) {
+  .material { font-size: 0.95rem; }
 }

@@ -1,11 +1,12 @@
 // The server (#6): the game page, its script and styles, the game API, and Render's health check.
 // GET /api/health stays exactly as it was: Render polls it. A game's address is /games/<id> (NFR-14.d);
 // /games lists the saved games (FR-5.c).
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createEngine } from "@najdorf/engine";
 import { createGames, DEFAULT_STRENGTH, GameError, type Games, isApproximate, type SavedGame, STRENGTHS } from "./games.ts";
 import { type Board, loadBoard, renderBoard } from "./promises.ts";
+import { escapeHtml as escape, shell } from "./shell.ts";
 
 export interface ServerOptions {
   /** The running version: the deployed commit, or "dev" locally. */
@@ -19,15 +20,14 @@ export interface ServerOptions {
   promises?: Board | null;
 }
 
-const escape = (s: string): string =>
-  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-
-const publicFile = (name: string): string => readFileSync(new URL(`../public/${name}`, import.meta.url), "utf8");
-const ASSETS: Record<string, { type: string; body: string }> = {
-  "/app.js": { type: "text/javascript; charset=utf-8", body: publicFile("app.js") },
-  "/board.js": { type: "text/javascript; charset=utf-8", body: publicFile("board.js") },
-  "/app.css": { type: "text/css; charset=utf-8", body: publicFile("app.css") },
-};
+const PUBLIC = new URL("../public/", import.meta.url);
+const TYPES: Record<string, string> = { ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
+/** Every script and stylesheet in public/ (not the .d.ts types), served as is: the files the look check reads. */
+const ASSETS: Record<string, { type: string; body: string }> = Object.fromEntries(
+  readdirSync(PUBLIC)
+    .filter((f) => !f.endsWith(".d.ts") && TYPES[f.slice(f.lastIndexOf("."))])
+    .map((f) => [`/${f}`, { type: TYPES[f.slice(f.lastIndexOf("."))]!, body: readFileSync(new URL(f, PUBLIC), "utf8") }]),
+);
 
 /** The strength picker: every choosable rating, those below the UCI_Elo floor marked approximate (FR-1.b, FR-3.d). */
 function strengthOptions(): string {
@@ -37,65 +37,77 @@ function strengthOptions(): string {
   }).join("\n        ");
 }
 
+/**
+ * The game page (#6; the old chess tutor's layout, #31): the Bot row, the board and the You row in
+ * the board column; the new-game card, the status card and the Moves card beside it. app.js draws
+ * the board and rewrites the headline, the summary and the cards from each server state.
+ */
 function page(version: string): string {
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Najdorf</title>
-<link rel="stylesheet" href="/app.css">
-</head>
-<body>
-<main>
-  <h1>Najdorf</h1>
-  <form id="start" class="panel" hidden>
-    <fieldset>
-      <legend>Play the bot as</legend>
-      <label><input type="radio" name="color" value="white" checked> White</label>
-      <label><input type="radio" name="color" value="black"> Black</label>
-    </fieldset>
-    <label>Bot strength
-      <select name="strength">
-        ${strengthOptions()}
-      </select>
-    </label>
-    <p class="note">Ratings are Lichess-style. Below 1320 the bot's strength is approximate.</p>
-    <button type="submit">Start game</button>
-  </form>
-  <section id="game" hidden>
-    <p id="info"></p>
-    <div class="play">
-      <div class="board-wrap">
+  const body = `  <div class="columns">
+    <div class="board-column">
+      <div class="board-side top">
+        <span class="side-dot" id="dot-top" role="img" aria-label="Black pieces"></span>
+        <span class="side-name">Bot</span>
+        <span class="rating-pill" id="bot-strength" hidden></span>
         <div id="material-top" class="material"></div>
-        <div id="board" role="grid" aria-label="Chess board"></div>
+      </div>
+      <div id="board" role="grid" aria-label="Chess board"></div>
+      <div class="board-side bottom">
+        <span class="side-dot" id="dot-bottom" role="img" aria-label="White pieces"></span>
+        <span class="side-name">You</span>
         <div id="material-bottom" class="material"></div>
       </div>
-      <div class="side panel">
-        <ol id="moves" aria-label="Moves"></ol>
-        <ol id="comments" aria-label="Comments" hidden></ol>
-        <div class="controls">
-          <button type="button" id="takeback">Takeback</button>
-          <button type="button" id="new-game">New game</button>
-        </div>
+      <div id="promotion" hidden>
+        <span>Promote to</span>
+        <button type="button" data-piece="q">Queen</button>
+        <button type="button" data-piece="r">Rook</button>
+        <button type="button" data-piece="b">Bishop</button>
+        <button type="button" data-piece="n">Knight</button>
+        <button type="button" data-piece="">Cancel</button>
       </div>
     </div>
-    <div id="promotion" hidden>
-      <span>Promote to</span>
-      <button type="button" data-piece="q">Queen</button>
-      <button type="button" data-piece="r">Rook</button>
-      <button type="button" data-piece="b">Bishop</button>
-      <button type="button" data-piece="n">Knight</button>
-      <button type="button" data-piece="">Cancel</button>
-    </div>
-  </section>
-  <p id="message" role="status"></p>
-</main>
-<footer>Version ${escape(version)} · <a href="/games">Saved games</a> · <a href="/promises">Promises</a></footer>
-<script type="module" src="/app.js"></script>
-</body>
-</html>
-`;
+    <aside class="side">
+      <form id="start" class="panel new-game">
+        <fieldset class="play-as">
+          <legend>Play as</legend>
+          <div class="switch">
+            <label class="switch-option"><input type="radio" name="color" value="white" checked><span>White</span></label>
+            <label class="switch-option"><input type="radio" name="color" value="black"><span>Black</span></label>
+          </div>
+        </fieldset>
+        <label class="strength">Bot strength (Lichess-style rating)
+          <select name="strength">
+            ${strengthOptions()}
+          </select>
+        </label>
+        <p class="note">Below 1320 the bot's strength is approximate.</p>
+        <button type="submit">Start game</button>
+      </form>
+      <div class="panel status">
+        <p id="message" role="status"></p>
+      </div>
+      <div class="panel" id="game">
+        <h2>Moves</h2>
+        <p class="muted" id="no-moves">No moves yet.</p>
+        <ol id="moves" aria-label="Moves"></ol>
+        <ol id="comments" aria-label="Comments" hidden></ol>
+        <div class="actions">
+          <button type="button" id="takeback" disabled>Take back</button>
+        </div>
+      </div>
+    </aside>
+  </div>`;
+  return shell({
+    title: "Najdorf",
+    summary: "No game in progress",
+    label: "New game",
+    heading: "Pick a side and start a game.",
+    deck: `<p class="headline-deck" id="info">Choose your side and the bot's strength, then start a game.</p>`,
+    body,
+    footer: `Version ${escape(version)} · <a href="/games">Saved games</a> · <a href="/promises">Promises</a>`,
+    scripts: `<script type="module" src="/app.js"></script>\n`,
+    gamePage: true,
+  });
 }
 
 const STATUS_LABEL: Record<SavedGame["status"], string> = {
@@ -112,18 +124,7 @@ function savedPage(version: string, saved: SavedGame[]): string {
     const result = g.status === "abandoned" ? "Abandoned" : `${STATUS_LABEL[g.status]}, ${g.result}`;
     return `<tr class="saved"><td>${new Date(g.endedAt).toISOString().slice(0, 10)}</td><td>${g.color === "white" ? "White" : "Black"}</td><td>${escape(strength)}</td><td>${escape(result)}</td><td><a href="/games/${encodeURIComponent(g.id)}">Open</a></td></tr>`;
   });
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Saved games · Najdorf</title>
-<link rel="stylesheet" href="/app.css">
-</head>
-<body>
-<main>
-  <h1>Saved games</h1>
-  ${
+  const body = `  ${
     rows.length === 0
       ? `<p>No saved games yet. A game is saved when it ends, or when you leave it to start another.</p>`
       : `<div class="table-wrap panel"><table class="saved-games">
@@ -133,12 +134,15 @@ function savedPage(version: string, saved: SavedGame[]): string {
     </tbody>
   </table></div>`
   }
-  <p><a href="/">Play</a></p>
-</main>
-<footer>Version ${escape(version)} · <a href="/promises">Promises</a></footer>
-</body>
-</html>
-`;
+  <p><a href="/">Play</a></p>`;
+  return shell({
+    title: "Saved games · Najdorf",
+    summary: `${saved.length} saved ${saved.length === 1 ? "game" : "games"}`,
+    label: "Your games",
+    heading: "Saved games",
+    body,
+    footer: `Version ${escape(version)} · <a href="/promises">Promises</a>`,
+  });
 }
 
 const GAME_ID = /^[A-Za-z0-9_-]{1,64}$/;

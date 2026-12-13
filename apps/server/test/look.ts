@@ -298,38 +298,68 @@ export interface Combination {
  * (color, and `inherited[selector]` for rules that only paint a background under text set elsewhere)
  * and its marks (borders, outlines, accent-color, box-shadow rings) are measured against the
  * background the rule paints (background, and box-shadow tints over it), or, when it paints none or
- * only a translucent tint, against `contexts[selector]`: the backgrounds that element sits on. Marks
+ * only a translucent tint, against `contexts[selector]`: the backgrounds that element sits on. A
+ * background-image's token colours (a pattern such as the dark squares' hatch) are a layer over the
+ * background: what sits on it is measured both on the plain background and on the pattern. Marks
  * are also measured against the context outside them when the rule paints its own background.
  * Selectors with a colour and no background to measure it on are returned as `undeclared`.
+ *
+ * `markElements` are elements whose painted fill is itself a mark that carries meaning (the Bot and
+ * You rows' colour dots). Any rule on one of them (the element's selector, or it with a class,
+ * attribute or state added) that paints a background measures that fill, as a mark, against the ring
+ * the element draws round it (its border), or, with no ring, against the element's context; with
+ * neither it is `undeclared`.
  */
 export function combinations(
   css: string,
   contexts: Record<string, string[][]>,
   inherited: Record<string, string[]>,
   decorative: Set<string>,
+  markElements: string[] = [],
 ): { combos: Combination[]; undeclared: string[] } {
   const combos: Combination[] = [];
   const undeclared: string[] = [];
-  for (const { selector, decls } of cssRules(css)) {
+  const rules = cssRules(css);
+  const borders = (decls: [string, string][]): string[] =>
+    decls.filter(([prop]) => /^border(?:-color)?$/.test(prop)).flatMap(([, value]) => vars(value)).filter((v) => !decorative.has(v));
+  const markBase = (selector: string): string | undefined =>
+    markElements.find((b) => selector === b || (selector.startsWith(b) && /^[.[:]/.test(selector.slice(b.length))));
+  for (const { selector, decls } of rules) {
+    const base = markBase(selector);
+    if (base) {
+      const fills = decls.filter(([prop]) => prop === "background" || prop === "background-color").flatMap(([, value]) => vars(value));
+      if (fills.length > 0) {
+        const own = borders(decls);
+        const rings = own.length > 0 ? own : rules.filter((r) => r.selector === base).flatMap((r) => borders(r.decls));
+        const against = rings.length > 0 ? rings.map((r) => [r]) : (contexts[base] ?? contexts[selector] ?? []);
+        if (against.length === 0) undeclared.push(selector);
+        for (const fill of fills) for (const bg of against) combos.push({ selector, fg: fill, bg, kind: "non-text" });
+      }
+    }
     const text: string[] = [];
     const marks: string[] = [];
     const tints: string[] = [];
     const backgrounds: string[] = [];
+    const patterns: string[] = [];
     for (const [prop, value] of decls) {
       if (prop === "color") text.push(...vars(value));
       else if (prop === "background" || prop === "background-color") backgrounds.push(...vars(value));
+      else if (prop === "background-image") patterns.push(...vars(value));
       else if (prop === "box-shadow") for (const l of shadowLayers(value)) (isFillLayer(l) ? tints : marks).push(...vars(l));
       else if (MARK_PROPS.test(prop)) marks.push(...vars(value));
     }
     // Text set elsewhere sits on this rule's background; a rule that paints none (a media-query
     // override of padding, say) adds nothing.
-    if (tints.length + backgrounds.length > 0) text.push(...(inherited[selector] ?? []));
+    if (tints.length + backgrounds.length + patterns.length > 0) text.push(...(inherited[selector] ?? []));
     const realMarks = marks.filter((m) => !decorative.has(m));
     const realText = text.filter((t) => !decorative.has(t));
     if (realText.length === 0 && realMarks.length === 0) continue;
     const own = [...tints, ...backgrounds];
     const ctx = contexts[selector] ?? [];
     const stacks = backgrounds.length > 0 ? [own] : own.length > 0 ? ctx.map((c) => [...own, ...c]) : ctx;
+    // A pattern needs the background it is drawn over; on its own it has nothing to measure against.
+    if (patterns.length > 0 && backgrounds.length === 0) undeclared.push(selector);
+    if (patterns.length > 0 && backgrounds.length > 0) stacks.push([...tints, ...patterns, ...backgrounds]);
     if (stacks.length === 0) {
       undeclared.push(selector);
       continue;
@@ -343,4 +373,43 @@ export function combinations(
     }
   }
   return { combos, undeclared: [...new Set(undeclared)] };
+}
+
+/**
+ * The backgrounds a rule paints, as stacks (top first): its background colour, and that colour under
+ * each pattern layer its background-image draws (the dark squares' hatch). Every rule with exactly
+ * this selector counts. The board's square colours are read with it, so a new pattern or colour on a
+ * square changes what the rings, focus and pieces on it are measured against.
+ */
+export function backgroundStacks(css: string, selector: string): string[][] {
+  const stacks: string[][] = [];
+  for (const rule of cssRules(css).filter((r) => r.selector === selector)) {
+    const colours = rule.decls.filter(([p]) => p === "background" || p === "background-color").flatMap(([, v]) => vars(v));
+    const patterns = rule.decls.filter(([p]) => p === "background-image").flatMap(([, v]) => vars(v));
+    for (const c of colours) {
+      stacks.push([c]);
+      if (patterns.length > 0) stacks.push([...patterns, c]);
+    }
+  }
+  return stacks;
+}
+
+const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+
+/** The classes of every element enclosing the element with this id in a page's HTML (outermost first), or null if there is none. */
+export function ancestorClasses(html: string, id: string): string[][] | null {
+  const stack: { tag: string; classes: string[] }[] = [];
+  for (const m of html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<(\/?)([a-zA-Z][\w-]*)([^>]*)>/g)) {
+    const [, close, rawTag, attrs] = m;
+    const tag = rawTag!.toLowerCase();
+    if (close) {
+      const at = stack.map((e) => e.tag).lastIndexOf(tag);
+      if (at >= 0) stack.length = at;
+      continue;
+    }
+    if (new RegExp(`\\sid="${id}"`).test(attrs!)) return stack.map((e) => e.classes);
+    if (VOID.has(tag) || attrs!.endsWith("/")) continue;
+    stack.push({ tag, classes: (/\sclass="([^"]*)"/.exec(attrs!)?.[1] ?? "").split(/\s+/).filter(Boolean) });
+  }
+  return null;
 }
