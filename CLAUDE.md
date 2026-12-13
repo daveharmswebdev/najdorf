@@ -23,6 +23,8 @@ files, and deny the person-only `req` commands to every agent. Skills: `/orient`
 "which promises aren't proven yet?"), `/delegate`, `/land`, `/cycle`, `/requirement`. Agents:
 `reviewer`, `researcher`, `requirements-agent`; implementation agents are added with their package.
 Tests that prove a criterion carry its ID in their name: `it("[FR-3.b] …")`.
+**Done means Dave verified it (D15):** every shipped issue gets a Verify comment with proof of work
+(screenshots or real output) and every gap named, and stays open with `verify` until he okays it.
 
 ## Commands
 

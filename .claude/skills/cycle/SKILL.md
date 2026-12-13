@@ -11,6 +11,12 @@ Don't ask that again; report what you did. **Standing answers never cover decisi
 promises**: accepting, rejecting, retiring, stamping and signing off stay Dave's (D13). Collect
 them on one decision sheet in the report; run one only when his own message asks for it.
 
+**Done means Dave has verified it, not that it merged.** Dave doesn't approve plans (that stalls
+the work); he checks proof of work afterwards. Every shipped issue ends with a Verify comment
+(`/land` step 5): what to look at, what you saw (screenshots or real output), and what didn't go
+to plan. It stays open with the `verify` label until he okays it. Mistakes are fine; a mistake
+nobody surfaced is not. A gap goes into the Verify comment and its own issue, never a footnote.
+
 Arguments: `$ARGUMENTS`. Tokens `#n` are **focus issues**, worked first, in order. Of the bare
 numbers left, the first is how many to work at once (default 2), the second how many rounds
 (a number, or `all` until a stop condition fires; default 1).
@@ -42,7 +48,11 @@ each deployed before the next). Use orient's **Unproven, by slice** report:
   deploy target, a key) are in place.
   File **at most one new slice issue per round**: title = the slice name, body = the "When it's
   done, you can…" sentence, the `Implements:` line with every criterion of the slice, and the
-  criteria quoted from `pnpm req show`. A slice too big for one round may become several issues,
+  criteria quoted from `pnpm req show`, then a `## Plan (a record, not a gate)` section in plain
+  language: the approach, what's in and what's out (with the reason for each thing left out), how
+  each criterion will be proven, and what proof of work Dave will get. Read the old app's version
+  of the feature before writing it: anything the old app shows that the plan leaves out is named
+  under **Out**. A slice too big for one round may become several issues,
   each a coherent part, together covering the slice exactly.
 - **An unproven criterion in no slice** (a requirement accepted after the plan was written):
   don't file it. It goes to **Needs Dave** as "assign FR-x to a slice": changing the plan is his call.
@@ -55,7 +65,9 @@ proposal) goes to **Needs Dave**, never into a brief.
 
 ## 3. Pick the batch
 
-Up to max-parallel issues: focus issues first, then **Ready now** from orient. Skip an issue when
+Up to max-parallel issues: focus issues first, then issues **sent back by Dave** (he said no to a
+Verify; his comment says what to redo), then **Ready now** from orient. Never pick an issue labelled
+`verify`: it is waiting for Dave. Skip an issue when
 its files collide with an in-flight branch or another pick, when any criterion it names is not
 accepted, when its slice's **Needs first** slices haven't shipped, or when it needs a dependency or
 shared contract change first (do that inline, commit it, pick the issue next round). Two issues of
@@ -76,7 +88,9 @@ the same slice may run in parallel only if their files don't overlap. Nothing re
 ```
 ## Cycle — <date>, round <k> of <rounds|all>
 **Promises:** <proven before> → <proven now> of <accepted> proven
-**Shipped:** #n → PR #p — proves FR-3.b, FR-3.c (tests: N passed, CI green)
+**Shipped, waiting for your verify:** #n → PR #p — proves FR-3.b, FR-3.c (tests: N passed, CI green) — Verify: <comment link>
+**Didn't go to plan:** <each gap, with its issue> | nothing
+**Verified by Dave since last round:** #n … | none   **Sent back:** #n — <his reason>
 **Filed:** #n … | none   **Not filed:** <gap — reason>
 **Parked:** #n — <why, and what's needed>
 **Skipped:** #n — <reason>

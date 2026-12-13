@@ -1,0 +1,27 @@
+{
+  "brief_id": "027-review-the-look-r1",
+  "agent": "reviewer",
+  "issue": 29,
+  "base_sha": "fcc9904",
+  "scratch_dir": "/private/tmp/claude-501/s/072210902323/scratchpad/027-review-the-look-r1",
+  "objective": "Review the commit range 28d8ba2..fcc9904 (branch worktree-agent-abb4255066e762770) produced by app-agent for brief 026-the-look-r1 (issue #29, slice 4b: the look, NFR-19). Return findings (blocking/major/minor, file:line, evidence) on: apps/server/public/app.css (tokens block, light/dark values vs the old palette in /Users/daveharms/personal-workspace/chess-tutor/apps/web/src/styles.css lines 5-55 and board-theme.ts; any colour literal outside the block; :focus-visible coverage; layout at 320 px: anything that could force horizontal page scroll, e.g. fixed widths, min-widths, nowrap, wide tables, pre); apps/server/src/server.ts class-only HTML changes (no behaviour change); apps/server/test/look.ts helpers (colour-literal detection: false negatives such as uppercase hex, 8-digit hex, rgb without comma, named colours, currentColor/transparent handling, colours in JS template strings, inline style in server.ts/promises.ts template literals; WCAG luminance formula and alpha compositing correctness); and whether each test tagged [NFR-19.a]..[NFR-19.e] really proves its criterion (would fail if the promise broke). Also say whether the contrast PAIRS list really covers every fg/bg pair the stylesheet uses. Done means each of NFR-19.a–e has a verdict: proven, weakly proven, or not proven; NFR-19.f is Dave hand check, just flag anything that would clearly overflow at 320 px.",
+  "criteria": [
+    "NFR-19.a",
+    "NFR-19.b",
+    "NFR-19.c",
+    "NFR-19.d",
+    "NFR-19.e",
+    "NFR-19.f"
+  ],
+  "contract": "The implementation brief is .claude/orchestration/briefs/026-the-look-r1.json at the main repo root. The spoke worktree is .claude/worktrees/agent-abb4255066e762770; read files there or with git show fcc9904:<path>. Coordinator measurements at fcc9904: pnpm test 366 passed (29 files), typecheck clean. Accepted by the coordinator, do not report: the spoke changed some old values that fail NFR-19.d (dark last-move tint .34 -> .12, dark selected tint -> transparent, selected ring -> near-black, a new last-move ring token, control borders --border-strong -> --muted) and recoloured the promise-board status bars from green/blue/orange to text/muted/accent; these go to Dave as look decisions. NFR-19.f is reported with effect none (hand check).",
+  "scope": [],
+  "negative": [
+    "Read-only: do not edit, commit, or run anything that writes to the repo."
+  ],
+  "rubric": [
+    "Every finding has file:line and evidence (a quote or a command output); no speculation.",
+    "Each of NFR-19.a–e gets a verdict on its tagged tests."
+  ],
+  "concurrency": "None: nothing else is in flight.",
+  "round": 1
+}

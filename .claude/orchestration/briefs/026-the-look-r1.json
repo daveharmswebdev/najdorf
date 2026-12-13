@@ -1,0 +1,34 @@
+{
+  "brief_id": "026-the-look-r1",
+  "agent": "app-agent",
+  "issue": 29,
+  "base_sha": "28d8ba2",
+  "scratch_dir": "/private/tmp/claude-501/s/072210902323/scratchpad/026-the-look-r1",
+  "objective": "Give the three pages the app serves (the game page at / and /games/<id>, saved games at /games, the promise board at /promises) the old chess tutor modern-edition look, built on one set of named colour tokens with light and dark values that follow prefers-color-scheme, with computed contrast, visible keyboard focus, and a layout that fits from 320 px wide to a desktop. Prove NFR-19.a–e with tests named after them; prepare NFR-19.f for Dave hand check (report it with effect \"none\" and a note saying what to look at, since only Dave can check it).",
+  "criteria": [
+    "NFR-19.a",
+    "NFR-19.b",
+    "NFR-19.c",
+    "NFR-19.d",
+    "NFR-19.e",
+    "NFR-19.f"
+  ],
+  "contract": "Current state (base 28d8ba2): all styling is apps/server/public/app.css (39 lines, 17 hard-coded colours such as #222, #fafafa, #eedab5/#b48863 squares, rgba(255,230,0,.35) last-move, #2b6cb0 selected, #2f855a/#2b6cb0/#c05621 promise-status borders). Pages are HTML strings in apps/server/src/server.ts (game page, saved games table) and apps/server/src/promises.ts (promise board); each links /app.css. Client code: apps/server/public/app.js (215 lines) and board.js (314 lines; draws squares with classes .square.light/.dark/.last/.selected, no colours in JS today). Tests: apps/server/test/*.test.ts (Vitest; pnpm test at the repo root runs them and CI runs pnpm test).\n\nSource of the look (read-only reference repo, read with absolute paths, never edit): /Users/daveharms/personal-workspace/chess-tutor/apps/web/src/styles.css (912 lines; tokens at lines 5-55: :root light values, @media (prefers-color-scheme: dark) values; --bg #f7f4ec/#1a1916, --surface, --surface-2, --border, --border-strong, --text, --muted, --accent #a3261e/#e58a7f, --accent-soft-bg, --accent-soft-text, --primary-bg, --primary-text, --error, --shadow, --piece-white, --piece-black, --font-serif Newsreader/Georgia, --font-sans Inter/system-ui) and /Users/daveharms/personal-workspace/chess-tutor/apps/web/src/board-theme.ts (138 lines; board palette per theme: lightSquare #F6F1E6/#CBC0A9, darkSquare #DCD1BC/#968871, edge, notation, lastMove, selectedTint, selectedRing, marker, arrow). Take the token values from these files; do not invent a palette. Do not load web fonts from a third-party CDN; use the font stacks with local fallbacks.\n\nNFR-19.a: the one place for tokens is up to you (e.g. a tokens block at the top of app.css, or a tokens module that generates it), but the CI check must be a Vitest test under apps/server/test (CI runs pnpm test; scripts/checks belongs to another agent). It scans app.css, the HTML strings and inline style attributes in server.ts/promises.ts, and app.js/board.js, and fails on any colour literal (hex, rgb/rgba, hsl/hsla, named colours used as colour values) outside the token definitions. Include a negative case proving the check catches a stray literal. There are no SVG arrows in this app yet; if the board draws any colour in JS, it must read a token (var(--x) in a style property works for HTML elements).\n\nNFR-19.d: compute WCAG 2.x relative-luminance contrast in the test from the token values (both themes), over a declared list of (foreground token, background token, kind text|non-text) pairs that covers every pair the CSS actually uses; text >= 4.5, non-text marks >= 3.0. For translucent tokens, composite over the background they sit on before measuring.\n\nNFR-19.e: every reachable control (buttons, links, selects, radio inputs, board squares) gets a visible :focus-visible outline using a token colour; test it from the stylesheet (e.g. a rule covering each control selector with a non-none outline) — a stylesheet-level assertion is acceptable evidence.\n\nNFR-19.f: no test can prove it; make the pages fit 320 px (board width min(...) of viewport, side panel wraps, tables scroll or wrap, long criterion IDs/test names wrap) and say in the note what Dave should check on phone and desktop.\n\nKeep every existing test green; do not change behaviour, routes or the game API. Existing tests that assert HTML strings may need small updates if you add classes or attributes; do not weaken what they check.\n\nConcurrency: no other spoke runs this round. Open issue #21 (aria-label wording in app.js line 61, client test, promotion test) is deliberately NOT yours; leave those lines alone.",
+  "scope": [
+    "apps/**",
+    "render.yaml"
+  ],
+  "negative": [
+    "Do not edit files outside scope, docs, config, .github, root files or the lockfile.",
+    "No new dependencies."
+  ],
+  "rubric": [
+    "Tests first (red then green), at least one per criterion NFR-19.a–e, each named with its [criterion ID], e.g. it(\"[NFR-19.d] every text token pair is at least 4.5:1 in light and dark\").",
+    "[NFR-19.b] test compares the token values against the old palette values (light and dark) for the tokens you carried over.",
+    "[NFR-19.c] test shows dark values sit under @media (prefers-color-scheme: dark) and no theme switch control or stored theme exists in the pages.",
+    "pnpm test and pnpm typecheck clean from the repo root.",
+    "files_changed lists every file changed in 28d8ba2..your head. Commit message names the criteria and #29."
+  ],
+  "concurrency": null,
+  "round": 1
+}
