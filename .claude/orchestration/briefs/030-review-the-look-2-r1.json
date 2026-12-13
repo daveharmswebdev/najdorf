@@ -1,0 +1,24 @@
+{
+  "brief_id": "030-review-the-look-2-r1",
+  "agent": "reviewer",
+  "issue": 31,
+  "base_sha": "a507183",
+  "scratch_dir": "/private/tmp/claude-501/s/995747813332/scratchpad/030-review-the-look-2-r1",
+  "objective": "Review the commit range 0ac9aca..a507183 (branch worktree-agent-a2ae8da655dc329b3) produced by app-agent for brief 029-the-look-2-r1 (issue #31, the look part 2: board and page). Return findings (blocking/major/minor, file:line, evidence) on: correctness and behaviour regressions in apps/server/public/app.js and board.js (moves by click, promotion, takeback, resume, flipped board for Black, the Play as switch still submitting the same form values, the new always-visible new-game card: Start game during a game abandons it first, top bar New game only moves focus); the new src/shell.ts and its use in server.ts and promises.ts (no route or API change, HTML escaping of any interpolated value); public/pieces.js (12 pieces, only piece tokens, licence kept); the server now serving every .js/.css under public/ (no path traversal, nothing else served); the extended checks in test/look.ts and look.test.ts (could a stray colour or an unmeasured fg/bg combination now slip through? is the hatch-as-layer measurement right?); and whether each test tagged [NFR-19.a] and [NFR-19.d] really fails if its promise breaks. Done means NFR-19.a and NFR-19.d each get a verdict (proven, weakly proven, not proven) and every finding has evidence; for NFR-19.f (Dave's hand check) flag only what would clearly overflow at 320 px or clearly differ from the old app's layout.",
+  "criteria": [
+    "NFR-19.a",
+    "NFR-19.d",
+    "NFR-19.f"
+  ],
+  "contract": "Implementation brief: .claude/orchestration/briefs/029-the-look-2-r1.json at the main repo root. Spoke worktree: .claude/worktrees/agent-a2ae8da655dc329b3 (read files there or with git show a507183:<path>). The old app's sources it copied from: /private/tmp/claude-501/s/995747813332/scratchpad/029-the-look-2-r1/old-look/ (board-theme.ts, BoardSide.tsx, App.tsx, styles.css, ...). Screenshots the spoke took: /private/tmp/claude-501/s/995747813332/scratchpad/029-the-look-2-r1/shots/ (capture-output.txt reports scrollWidth <= viewport on all 16). Coordinator measurements at a507183: pnpm test 385 passed (30 files), typecheck clean. Already known, do not report: board coordinates keep the old app's colours, under 4.5:1 (light 3.59 on light squares), and are listed DECORATIVE in look.test.ts:390 (goes to Dave as a promise decision); --board-last-ring darkened in both themes to pass 3:1 over hatch lines; no Resign and no Tutor card (out of scope).",
+  "scope": [],
+  "negative": [
+    "Read-only: do not edit, commit, or run anything that writes to the repo."
+  ],
+  "rubric": [
+    "Every finding has file:line and evidence (a quote or a command output); no speculation.",
+    "NFR-19.a and NFR-19.d each get a verdict on their tagged tests."
+  ],
+  "concurrency": "None: nothing else is in flight.",
+  "round": 1
+}

@@ -101,8 +101,10 @@ commit), check the work the way Dave would, then hand it to him.
    ```
    Compare them. Anything that differs and isn't explained by the issue's **Out** list is a
    failure: say so. For non-visual work, use the real output (a curl response, a log line).
-   Phone width: headless `--window-size=320,…` does not give a true 320 px viewport, so until
-   there is a reliable capture, say the phone check is untested.
+   Phone width: headless `--window-size=320,…` does not give a true 320 px viewport. Use
+   `node .claude/scripts/shots.mjs <base-url> <game-id> <scratch>/ev<n>` instead: it drives Chrome
+   over DevTools with real device metrics, captures the game, new-game, saved games and promise
+   pages at 1440 and 320 px in light and dark, and prints each page's scrollWidth (exit 1 on overflow).
 2. **Store the screenshots** on the `evidence` branch (orphan, never merged), one folder per issue:
    ```bash
    git fetch -q origin evidence && git worktree add <scratch>/evidence-wt evidence
