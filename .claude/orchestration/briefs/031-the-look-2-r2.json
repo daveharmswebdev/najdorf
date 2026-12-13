@@ -1,0 +1,32 @@
+{
+  "brief_id": "031-the-look-2-r2",
+  "agent": "app-agent",
+  "issue": 31,
+  "base_sha": "a507183",
+  "scratch_dir": "/private/tmp/claude-501/s/995747813332/scratchpad/031-the-look-2-r2",
+  "objective": "Round 2 on your branch (head a507183): fix the one behaviour regression the review found and close three gaps in the NFR-19.d check, without changing how the pages look except where item 2 requires it. Four items, listed in contract.",
+  "criteria": [
+    "NFR-19.a",
+    "NFR-19.d",
+    "NFR-19.f"
+  ],
+  "contract": "Review 030 found 0 blocking, 1 major, 3 minor. Line numbers at a507183.\n\n1. MAJOR, app.js:269 with board.js:265-281. Start game during a game in progress: if POST /api/games/<A>/abandon succeeds and the following POST /api/games fails, showError runs and returns { pendingAbandon: null, state: null }; app.js:277-278 only resets toAbandon and busy. 'game' still holds A with status 'playing', the URL stays /games/A, the headline says 'Your move.', and clicks post moves to the abandoned game. Before this round, New game called showStart() first, so this could not happen. Fix: once the abandon has succeeded, the page must no longer show A as playable (e.g. reset to the start state / showStart(), or reload A from the server so it shows abandoned), whatever happens to the create. Add a test that drives this sequence (abandon 200, create fails) and asserts the page is not left playable on A. Leave this test untagged (it guards behaviour, not an NFR-19 criterion).\n\n2. MINOR, NFR-19.d names colour dots. look.test.ts:367 measures .side-dot only by its --muted ring against the page; combinations() skips rules that paint only a background (look.ts:333), so the dot's fill is never measured. Measured: dark black dot on --bg 1.05:1, light white dot on --bg 1.08:1; ring vs fill 2.45 (light) / 2.49 (dark). Make the check measure the dot's fill (rules that paint only a background colour on a mark element must produce a pair or be reported undeclared). Then make the dots pass 3:1 with tokens: the old app's BoardSide uses a dot in the piece colour; a fix such as a ring token that is >= 3:1 against both the page and the dot fill is acceptable (prefer the smallest visual change; say what you chose). Negative case: a dot rule painting a fill under 3:1 fails.\n\n3. MINOR, look.ts:333 and look.test.ts:282-286. A square rule whose only text is decorative (coordinates) produces no pair and no 'undeclared' when it gains a background or pattern: probe combinations('.square.light { background: var(--board-light); background-image: repeating-linear-gradient(135deg, var(--board-hatch) 0 1px, transparent 1px 6px); }', {}, {'.square.light': ['--board-coord-light']}, new Set(['--board-coord-light'])) returned {combos:[], undeclared:[]}. And SQUARE_BGS is hand-written. Derive the square backgrounds (colour plus pattern layers) from the stylesheet's .square.light / .square.dark rules, so a new pattern or background on a square changes what rings, focus and pieces are measured against; negative case with the probe above must fail (or change the measured set and fail if a pair drops under its threshold).\n\n4. MINOR, look.test.ts:349 '#message.error': ON_PAGE is stale: #message now sits in .panel.status (--surface). Correct the context; ideally derive contexts the test can derive. Also look.test.ts:459 only checks that PAIRS contains hatch entries (a check of the list, not the stylesheet); either remove it or make it check the stylesheet.\n\nAccepted, do not act on: coordinates under 4.5:1 kept DECORATIVE (Dave decides); --board-last-ring darkened; no Resign, no Tutor card.\n\nGate at a507183: pnpm test 385 passed (30 files), typecheck clean. If item 2 changes how the dots look, retake the affected screenshots (game page, 1440 and 320, light and dark) into /private/tmp/claude-501/s/995747813332/scratchpad/029-the-look-2-r1/shots/ overwriting the old ones, with your capture script.",
+  "scope": [
+    "apps/**",
+    "render.yaml"
+  ],
+  "negative": [
+    "Do not edit files outside scope, docs, config, .github, root files or the lockfile.",
+    "No new dependencies.",
+    "Do not change the game API, routes, saved-game format or token values carried over from the old palette.",
+    "Do not touch the material strip's aria-label in app.js (issue #21 owns it).",
+    "No Resign button and no Tutor card."
+  ],
+  "rubric": [
+    "Each item has a test that fails before the fix (red) and passes after; NFR-19.d checks tagged [NFR-19.d].",
+    "pnpm test and pnpm typecheck clean from the repo root.",
+    "files_changed lists every file changed in a507183..your head. Commit message names the criteria and #31."
+  ],
+  "concurrency": "Nothing else is running.",
+  "round": 2
+}
