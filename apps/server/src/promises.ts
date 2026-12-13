@@ -7,6 +7,7 @@ import type { RequirementsFile } from "@najdorf/requirements";
 import { findRoot, pathsFor, readJson } from "@najdorf/requirements";
 import { GITHUB_REPO } from "./config.ts";
 import { scanTestFiles } from "./scan.ts";
+import { escapeHtml, shell } from "./shell.ts";
 
 /** A criterion tag in a test name, as unproven.ts searches for it. */
 export const TAG_PATTERN = "\\[(BR|FR|NFR|IR)-[0-9]+\\.[a-z]\\]";
@@ -139,8 +140,7 @@ export function loadBoard({ root, sha }: { root?: string; sha: string | null }):
   return buildBoard(file, scanTestFiles(dir), { sha });
 }
 
-const escape = (s: string): string =>
-  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const escape = escapeHtml;
 
 const encodePath = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
 
@@ -175,24 +175,16 @@ export function renderBoard(board: Board): string {
       return `<section class="group">\n<h2>${escape(g.name)}</h2>\n${reqs}\n</section>`;
     })
     .join("\n");
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Najdorf: promises</title>
-<link rel="stylesheet" href="/app.css">
-</head>
-<body class="promises">
-<main>
-  <h1>Promises</h1>
-  <p>Built from commit ${commit}. Every fact on this page is computed from the requirements file and the tests in that commit.</p>
+  return shell({
+    title: "Najdorf: promises",
+    bodyClass: "promises",
+    summary: `${proven} of ${total} proven`,
+    label: "The promise board",
+    heading: "Promises",
+    body: `  <p>Built from commit ${commit}. Every fact on this page is computed from the requirements file and the tests in that commit.</p>
   <p class="totals"><strong>${proven} proven</strong>, <strong>${signedOff} signed off</strong>, <strong>${notProven} not yet proven</strong>, of ${total} accepted criteria.</p>
   <p class="note">The totals cover every accepted criterion, including those of promises not listed below.</p>
-${groups}
-</main>
-<footer><a href="/">Back to the game</a></footer>
-</body>
-</html>
-`;
+${groups}`,
+    footer: `<a href="/">Back to the game</a>`,
+  });
 }

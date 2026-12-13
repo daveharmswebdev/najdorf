@@ -32,14 +32,27 @@ export interface SquareView {
   piece: string | null;
   light: boolean;
   last: boolean;
+  /** The rank number shown on this square (the left-hand file as the player sees the board), or null. */
+  rankLabel: string | null;
+  /** The file letter shown on this square (the bottom rank as the player sees the board), or null. */
+  fileLabel: string | null;
+}
+export interface MoveRow {
+  number: string;
+  white: string;
+  black: string | null;
 }
 export type FetchLike = (path: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<Response>;
 export function piecesFrom(fen: string): Record<string, string>;
 export function moveRows(moves: string[]): string[];
+export function moveTable(moves: string[]): MoveRow[];
+export function previewState(color: "white" | "black"): GameView;
+export function headline(state: GameView | null, strengthLabel: string): { label: string; title: string; summary: string };
 export function materialView(material: GameView["material"], color: "white" | "black"): MaterialView;
 export function view(state: GameView): {
   squares: SquareView[];
   moveRows: string[];
+  moveTable: MoveRow[];
   message: string;
   material: MaterialView;
   commentRows: string[];

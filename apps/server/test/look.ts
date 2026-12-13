@@ -298,7 +298,9 @@ export interface Combination {
  * (color, and `inherited[selector]` for rules that only paint a background under text set elsewhere)
  * and its marks (borders, outlines, accent-color, box-shadow rings) are measured against the
  * background the rule paints (background, and box-shadow tints over it), or, when it paints none or
- * only a translucent tint, against `contexts[selector]`: the backgrounds that element sits on. Marks
+ * only a translucent tint, against `contexts[selector]`: the backgrounds that element sits on. A
+ * background-image's token colours (a pattern such as the dark squares' hatch) are a layer over the
+ * background: what sits on it is measured both on the plain background and on the pattern. Marks
  * are also measured against the context outside them when the rule paints its own background.
  * Selectors with a colour and no background to measure it on are returned as `undeclared`.
  */
@@ -315,21 +317,26 @@ export function combinations(
     const marks: string[] = [];
     const tints: string[] = [];
     const backgrounds: string[] = [];
+    const patterns: string[] = [];
     for (const [prop, value] of decls) {
       if (prop === "color") text.push(...vars(value));
       else if (prop === "background" || prop === "background-color") backgrounds.push(...vars(value));
+      else if (prop === "background-image") patterns.push(...vars(value));
       else if (prop === "box-shadow") for (const l of shadowLayers(value)) (isFillLayer(l) ? tints : marks).push(...vars(l));
       else if (MARK_PROPS.test(prop)) marks.push(...vars(value));
     }
     // Text set elsewhere sits on this rule's background; a rule that paints none (a media-query
     // override of padding, say) adds nothing.
-    if (tints.length + backgrounds.length > 0) text.push(...(inherited[selector] ?? []));
+    if (tints.length + backgrounds.length + patterns.length > 0) text.push(...(inherited[selector] ?? []));
     const realMarks = marks.filter((m) => !decorative.has(m));
     const realText = text.filter((t) => !decorative.has(t));
     if (realText.length === 0 && realMarks.length === 0) continue;
     const own = [...tints, ...backgrounds];
     const ctx = contexts[selector] ?? [];
     const stacks = backgrounds.length > 0 ? [own] : own.length > 0 ? ctx.map((c) => [...own, ...c]) : ctx;
+    // A pattern needs the background it is drawn over; on its own it has nothing to measure against.
+    if (patterns.length > 0 && backgrounds.length === 0) undeclared.push(selector);
+    if (patterns.length > 0 && backgrounds.length > 0) stacks.push([...tints, ...patterns, ...backgrounds]);
     if (stacks.length === 0) {
       undeclared.push(selector);
       continue;
