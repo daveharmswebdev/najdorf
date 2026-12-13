@@ -21,6 +21,9 @@
   --shadow: rgba(31, 29, 26, 0.18);
   --piece-white: #fffdf8;
   --piece-black: #1f1d1a;
+  /* The ring round the Bot and You rows' colour dots (#31): --muted moved just far enough to stand out
+     at 3:1 from the page and from both dot fills, so each dot is told apart in both themes. */
+  --side-dot-ring: #6e695f;
   /* The board (the old board-theme.ts): squares, frame, highlights and the arrow colour. The rings
      mark the last move (red) and the selected piece (dark) at 3:1 or more on every square, the dark
      squares' hatch lines included (#31: the last-move ring is a shade darker than the accent for that). */
@@ -61,6 +64,7 @@
     --shadow: rgba(0, 0, 0, 0.45);
     --piece-white: #fffdf8;
     --piece-black: #1f1d1a;
+    --side-dot-ring: #989184;
     --board-light: #cbc0a9;
     --board-dark: #968871;
     --board-edge: #3a362f;
@@ -161,10 +165,10 @@ button:disabled { background: var(--surface-2); border-color: var(--border); col
 .square.selected { box-shadow: inset 0 0 0 4px var(--board-selected-ring), inset 0 0 0 100vmax var(--board-selected-tint); }
 .square:focus-visible { outline: 3px dashed var(--board-focus); outline-offset: -7px; }
 
-/* The Bot and You rows (the old BoardSide): a dot in the side's piece colour with a --muted ring, the
+/* The Bot and You rows (the old BoardSide): a dot in the side's piece colour with a --side-dot-ring ring, the
    name, the bot's rating pill, then the captured pieces and +N. */
 .board-side { display: flex; align-items: center; gap: 8px; min-height: 1.6rem; min-width: 0; }
-.side-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--muted); }
+.side-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--side-dot-ring); }
 .side-dot[data-piece="white"] { background: var(--piece-white); }
 .side-dot[data-piece="black"] { background: var(--piece-black); }
 .side-name { flex: none; font-weight: 600; }

@@ -259,9 +259,11 @@ export async function openGame({ location, replaceUrl = () => undefined, ...effe
  * Start a new game from the start form. A game the player left in progress (pendingAbandon) is
  * abandoned first (FR-5.a): retried while the server can't be reached or fails; settled by 2xx,
  * 404 (gone) or 409 (already over). Any other refusal shows the error, keeps it pending and creates
- * nothing. Resolves to { pendingAbandon, state }: the abandon still owed, and the new game or null.
+ * nothing. Once the old game is abandoned it is no longer playable, so if the new game then fails to
+ * start the page goes back to the start state (showStart) before showing the error (#31).
+ * Resolves to { pendingAbandon, state }: the abandon still owed, and the new game or null.
  */
-export async function startNewGame({ fetchFn, pendingAbandon, color, strength, showGame, showError, replaceUrl = () => undefined, ...retry }) {
+export async function startNewGame({ fetchFn, pendingAbandon, color, strength, showGame, showStart = () => undefined, showError, replaceUrl = () => undefined, ...retry }) {
   if (pendingAbandon) {
     const { kind, res } = await untilAnswered(
       () => fetchFn(`/api/games/${encodeURIComponent(pendingAbandon)}/abandon`, { method: "POST", headers: {} }),
@@ -277,6 +279,7 @@ export async function startNewGame({ fetchFn, pendingAbandon, color, strength, s
   try {
     state = await call(fetchFn, "POST", "/api/games", { color, strength });
   } catch (err) {
+    if (pendingAbandon) showStart();
     showError(err.kind === "unreachable" ? "The server can't be reached, so the new game was not started; please try again." : err.message);
     return { pendingAbandon: null, state: null };
   }

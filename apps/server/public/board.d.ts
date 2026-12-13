@@ -89,6 +89,8 @@ export function startNewGame(
     color: "white" | "black";
     strength: number;
     showGame: (state: GameView) => void;
+    /** Called when the old game was abandoned but the new one failed to start. */
+    showStart?: () => void;
     showError: (message: string) => void;
     replaceUrl?: (url: string) => void;
   },

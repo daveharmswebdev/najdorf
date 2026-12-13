@@ -118,4 +118,10 @@ describe("the page shell", () => {
     expect(page).toMatch(/<button type="button" id="top-new-game"/);
     expect(page).not.toMatch(/Resign|Tutor/);
   });
+
+  it("Start game hands the page's start state to startNewGame, so a game abandoned for a new one that fails to start is not left playable", () => {
+    const js = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+    expect(js).toMatch(/const effects = \{[^}]*showStart: \(\) => showStart\(\)/);
+    expect(js).toMatch(/startNewGame\(\{\s*\.\.\.effects,/);
+  });
 });

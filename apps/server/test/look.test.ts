@@ -19,6 +19,8 @@ import {
   ringsUnderTints,
   strayColoursInOtherStylesheet,
   TOKENS_END,
+  ancestorClasses,
+  backgroundStacks,
 } from "./look.ts";
 
 const file = (rel: string): string => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8");
@@ -279,11 +281,43 @@ interface Pair {
 
 // Every foreground/background pair the stylesheet uses. Text: 4.5:1; non-text marks that carry
 // meaning (control borders, focus rings, board highlights, status bars, dots): 3:1.
-const BOARD_SQUARES = [["--board-light"], ["--board-dark"]];
-// The dark squares' hatch (the old board-theme.ts: a 1px line every 6px) is a background layer of its
-// own: whatever sits on a dark square is measured on the plain square and on a hatch line.
-const HATCHED = [["--board-hatch", "--board-dark"]];
-const SQUARE_BGS = [...BOARD_SQUARES, ...HATCHED];
+// The squares' backgrounds are read from the stylesheet's .square.light and .square.dark rules: each
+// colour, and each colour under its pattern layers (the dark squares' hatch, a 1px line every 6px in
+// the old board-theme.ts). Whatever sits on a square is measured on the plain colour and on a pattern line.
+const squareBgs = (css: string): string[][] => [".square.light", ".square.dark"].flatMap((s) => backgroundStacks(splitStylesheet(css).rest, s));
+const SQUARE_BGS = squareBgs(CSS);
+const BOARD_SQUARES = SQUARE_BGS.filter((sq) => sq.length === 1);
+
+/** The board's pairs for a set of square backgrounds: pieces, rings and focus on every square state. */
+function boardPairs(bgs: string[][]): Pair[] {
+  const plain = bgs.filter((sq) => sq.length === 1);
+  const patterned = bgs.filter((sq) => sq.length > 1);
+  return [
+    // Pieces held to the text ratio on every plain square state (as when they were glyphs).
+    ...plain.flatMap((sq): Pair[] => [
+      { fg: "--piece-black", bg: sq, kind: "text", where: "piece on a square" },
+      { fg: "--piece-black", bg: ["--board-last", ...sq], kind: "text", where: "piece on a last-move square" },
+      { fg: "--piece-black", bg: ["--board-selected-tint", ...sq], kind: "text", where: "piece on the selected square" },
+    ]),
+    // The pieces are drawings (pieces.js): their outline, in --piece-black, is a mark where it crosses a pattern line.
+    ...patterned.flatMap((sq): Pair[] => [
+      { fg: "--piece-black", bg: sq, kind: "non-text", where: "piece outline on a pattern line" },
+      { fg: "--piece-black", bg: ["--board-last", ...sq], kind: "non-text", where: "piece outline on a pattern line, last move" },
+      { fg: "--piece-black", bg: ["--board-selected-tint", ...sq], kind: "non-text", where: "piece outline on a pattern line, selected" },
+    ]),
+    // A square shows one highlight at a time (.selected's box-shadow replaces .last's).
+    ...bgs.flatMap((sq): Pair[] => [
+      { fg: "--board-last-ring", bg: sq, kind: "non-text", where: "last-move ring next to a plain square" },
+      { fg: "--board-last-ring", bg: ["--board-last", ...sq], kind: "non-text", where: "last-move ring on its own tint" },
+      { fg: "--board-selected-ring", bg: sq, kind: "non-text", where: "selected ring next to a plain square" },
+      { fg: "--board-selected-ring", bg: ["--board-selected-tint", ...sq], kind: "non-text", where: "selected ring on its own tint" },
+      { fg: "--board-focus", bg: sq, kind: "non-text", where: "square focus ring" },
+      { fg: "--board-focus", bg: ["--board-last", ...sq], kind: "non-text", where: "focus ring on a last-move square" },
+      { fg: "--board-focus", bg: ["--board-selected-tint", ...sq], kind: "non-text", where: "focus ring on the selected square" },
+    ]),
+  ];
+}
+
 const PAIRS: Pair[] = [
   ...["--bg", "--surface"].flatMap((bg): Pair[] => [
     { fg: "--text", bg: [bg], kind: "text", where: "body text, headings, inputs" },
@@ -304,28 +338,11 @@ const PAIRS: Pair[] = [
   { fg: "--accent", bg: ["--surface"], kind: "non-text", where: "status bar: not yet proven" },
   { fg: "--text", bg: ["--bg"], kind: "non-text", where: "status bar: proven, against the page" },
   { fg: "--primary-bg", bg: ["--surface"], kind: "non-text", where: "primary button's edge in its card" },
-  // The board: pieces held to the text ratio on every plain square state (as when they were glyphs);
-  // highlights and focus are marks on every square, hatch lines included.
-  ...BOARD_SQUARES.flatMap((sq): Pair[] => [
-    { fg: "--piece-black", bg: sq, kind: "text", where: "piece on a square" },
-    { fg: "--piece-black", bg: ["--board-last", ...sq], kind: "text", where: "piece on a last-move square" },
-    { fg: "--piece-black", bg: ["--board-selected-tint", ...sq], kind: "text", where: "piece on the selected square" },
-  ]),
-  // The pieces are drawings (pieces.js): their outline, in --piece-black, is a mark where it crosses a hatch line.
-  ...HATCHED.flatMap((sq): Pair[] => [
-    { fg: "--piece-black", bg: sq, kind: "non-text", where: "piece outline on a hatch line" },
-    { fg: "--piece-black", bg: ["--board-last", ...sq], kind: "non-text", where: "piece outline on a hatch line, last move" },
-    { fg: "--piece-black", bg: ["--board-selected-tint", ...sq], kind: "non-text", where: "piece outline on a hatch line, selected" },
-  ]),
-  ...SQUARE_BGS.flatMap((sq): Pair[] => [
-    { fg: "--board-last-ring", bg: sq, kind: "non-text", where: "last-move ring next to a plain square" },
-    { fg: "--board-last-ring", bg: ["--board-last", ...sq], kind: "non-text", where: "last-move ring on its own tint" },
-    { fg: "--board-selected-ring", bg: sq, kind: "non-text", where: "selected ring next to a plain square" },
-    { fg: "--board-selected-ring", bg: ["--board-selected-tint", ...sq], kind: "non-text", where: "selected ring on its own tint" },
-    { fg: "--board-focus", bg: sq, kind: "non-text", where: "square focus ring" },
-    { fg: "--board-focus", bg: ["--board-last", ...sq], kind: "non-text", where: "focus ring on a last-move square" },
-    { fg: "--board-focus", bg: ["--board-selected-tint", ...sq], kind: "non-text", where: "focus ring on the selected square" },
-  ]),
+  // The Bot and You rows' colour dots: the ring stands out from the page, and each dot's fill from the ring.
+  { fg: "--side-dot-ring", bg: ["--bg"], kind: "non-text", where: "colour dot's ring on the page" },
+  { fg: "--piece-white", bg: ["--side-dot-ring"], kind: "non-text", where: "White's dot inside its ring" },
+  { fg: "--piece-black", bg: ["--side-dot-ring"], kind: "non-text", where: "Black's dot inside its ring" },
+  ...boardPairs(SQUARE_BGS),
 ];
 // Where each rule's colours sit, when the rule does not paint its own background: the backgrounds
 // that element is shown on (top first). Board squares: plain, last move, selected, on either square colour.
@@ -346,7 +363,7 @@ const CONTEXTS: Record<string, string[][]> = {
   ".material": ON_PAGE,
   ".material .balance": ON_PAGE,
   "#comments": ON_CARD,
-  "#message.error": ON_PAGE,
+  "#message.error": ON_CARD, // in the status card
   footer: ON_PAGE,
   ".saved-games th": ON_CARD,
   ".promises .id": ON_PAGE_OR_CARD, // in a requirement heading on the page; in a criterion card
@@ -384,6 +401,8 @@ const INHERITED: Record<string, string[]> = {
   ".square.dark": ["--board-coord-dark"],
   ".promises .criterion": ["--text"],
 };
+// Elements whose fill is a mark of its own (combinations: markElements).
+const MARK_ELEMENTS = [".side-dot"];
 // Colour uses that carry no meaning of their own, so no contrast promise: dividers, the board's frame, shadows.
 // The board's coordinates keep the old app's values, which are under 4.5:1 (see the coordinates test
 // below and the finding for Dave in #31): listed here until he decides, never silently changed.
@@ -407,7 +426,7 @@ describe("NFR-19.d: contrast computed from the tokens", () => {
   it("[NFR-19.d] every non-text mark that carries meaning is at least 3:1 in the dark theme", () => expect(below("dark", "non-text", 3)).toEqual([]));
 
   const covered = (css: string) => {
-    const { combos, undeclared } = combinations(splitStylesheet(css).rest, CONTEXTS, INHERITED, DECORATIVE);
+    const { combos, undeclared } = combinations(splitStylesheet(css).rest, CONTEXTS, INHERITED, DECORATIVE, MARK_ELEMENTS);
     const key = (c: { fg: string; bg: string[]; kind: Kind }): string => `${c.kind} ${c.fg} on ${c.bg.join(" over ")}`;
     const listed = new Set(PAIRS.map(key));
     return { combos, undeclared, missing: [...new Set(combos.filter((c) => !listed.has(key(c))).map((c) => `${c.selector}: ${key(c)}`))] };
@@ -456,20 +475,49 @@ describe("NFR-19.d: the board's hatch, pieces and coordinates", () => {
     expect(rings.map((c) => c.bg)).toContainEqual(["--board-hatch", "--board-dark"]);
   });
 
-  it("[NFR-19.d] the hatch is a token in both themes, and every highlight, focus ring and piece outline is a measured pair over a hatch line", () => {
+  it("[NFR-19.d] the squares' backgrounds are read from the stylesheet, the dark squares' hatch included, so a new pattern or colour on a square changes what is measured", () => {
     for (const theme of ["light", "dark"] as const) expect(tokens[theme]["--board-hatch"], theme).toMatch(/^rgba\(/);
-    // A square shows one highlight at a time (.selected's box-shadow replaces .last's): each ring next
-    // to a plain hatched square and on its own tint; focus and pieces on every hatched state.
-    const hatched = ["--board-hatch", "--board-dark"];
-    const expected = [
-      ...[[], ["--board-last"]].map((t) => ({ fg: "--board-last-ring", bg: [...t, ...hatched] })),
-      ...[[], ["--board-selected-tint"]].map((t) => ({ fg: "--board-selected-ring", bg: [...t, ...hatched] })),
-      ...[[], ["--board-last"], ["--board-selected-tint"]].flatMap((t) => [
-        { fg: "--board-focus", bg: [...t, ...hatched] },
-        { fg: "--piece-black", bg: [...t, ...hatched] },
-      ]),
-    ];
-    for (const p of expected) expect(listed.has(key({ ...p, kind: "non-text" })), `${p.fg} on ${p.bg.join(" over ")}`).toBe(true);
+    expect(SQUARE_BGS).toEqual([["--board-light"], ["--board-dark"], ["--board-hatch", "--board-dark"]]);
+    // The review's probe: a pattern added to the light squares, whose only text (the coordinates) is
+    // decorative, still changes the measured set: rings, focus and pieces are measured over it.
+    const probe = `.square.light { background: var(--board-light); background-image: repeating-linear-gradient(135deg, var(--board-hatch) 0 1px, transparent 1px 6px); }`;
+    const probed = squareBgs(`${CSS}\n${probe}`);
+    expect(probed).toContainEqual(["--board-hatch", "--board-light"]);
+    expect(boardPairs(probed).map(key)).toContain("non-text --board-last-ring on --board-last over --board-hatch over --board-light");
+    // A pattern that hides a ring fails the 3:1 check.
+    const hiding = squareBgs(`${CSS}\n${probe.replace("var(--board-hatch)", "var(--board-last-ring)")}`);
+    const fails = boardPairs(hiding).filter((p) => p.kind === "non-text" && pairContrast(tokens.light, p.fg, p.bg) < 3);
+    expect(fails.map(key)).toContain("non-text --board-last-ring on --board-last-ring over --board-light");
+  });
+
+  it("[NFR-19.d] the colour dots' fills are measured: each against its ring, and the ring against the page", () => {
+    const covered = (css: string) => combinations(splitStylesheet(css).rest, CONTEXTS, INHERITED, DECORATIVE, MARK_ELEMENTS);
+    const dots = covered(CSS).combos.filter((c) => c.selector.startsWith(".side-dot")).map(key);
+    expect(dots.sort()).toEqual([
+      "non-text --piece-black on --side-dot-ring",
+      "non-text --piece-white on --side-dot-ring",
+      "non-text --side-dot-ring on --bg",
+    ]);
+    for (const d of dots) expect(listed.has(d), d).toBe(true);
+    // A dot painted in a colour that does not stand out from its ring fails: here --muted, under 3:1 against the ring.
+    const grey = covered(`${CSS}\n.side-dot[data-piece="grey"] { background: var(--muted); }`).combos.filter((c) => c.selector === '.side-dot[data-piece="grey"]');
+    expect(grey.map(key)).toEqual(["non-text --muted on --side-dot-ring"]);
+    expect(Math.min(...(["light", "dark"] as const).map((t) => pairContrast(tokens[t], "--muted", ["--side-dot-ring"])))).toBeLessThan(3);
+    // The dots' old ring (--muted) is under 3:1 against the black dot in the light theme and the white dot in the dark.
+    expect(pairContrast(tokens.light, "--piece-black", ["--muted"])).toBeLessThan(3);
+    expect(pairContrast(tokens.dark, "--piece-white", ["--muted"])).toBeLessThan(3);
+    // With no ring and no context, a dot's fill has nothing to be measured against.
+    expect(combinations(".d.x { background: var(--piece-black); }", {}, {}, new Set(), [".d"]).undeclared).toEqual([".d.x"]);
+  });
+
+  it("[NFR-19.d] the game page's elements named by id are measured where the page puts them: in a card, or on the page", async () => {
+    const html = await served("/");
+    for (const selector of Object.keys(CONTEXTS).filter((s) => s.startsWith("#"))) {
+      const id = /^#([\w-]+)/.exec(selector)![1]!;
+      const ancestors = ancestorClasses(html, id);
+      expect(ancestors, selector).not.toBeNull();
+      expect(CONTEXTS[selector], selector).toEqual(ancestors!.some((c) => c.includes("panel")) ? ON_CARD : ON_PAGE);
+    }
   });
 });
 

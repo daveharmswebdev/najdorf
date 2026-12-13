@@ -10,6 +10,7 @@ import {
   piecesFrom,
   RECONNECTING,
   SERVER_TROUBLE,
+  startNewGame,
   submit,
   view,
   type GameView,
@@ -274,5 +275,50 @@ describe("opening a game the server fails on", () => {
     });
     expect(outcome).toBe("start");
     expect(seen).toEqual(["start form"]);
+  });
+});
+
+describe("starting a new game while one is in progress", () => {
+  for (const [what, create] of [
+    ["the server refuses", async () => new Response(JSON.stringify({ error: "Something went wrong on the server." }), { status: 500 })],
+    ["never reaches the server", async () => { throw new TypeError("fetch failed"); }],
+  ] as const) {
+    it(`once the old game is abandoned, a create that ${what} leaves the page on the start state, not on the abandoned game`, async () => {
+      const seen: string[] = [];
+      const fn = async (path: string, init?: { method?: string }) => {
+        seen.push(`${init?.method ?? "GET"} ${path}`);
+        if (path === "/api/games/A/abandon") return new Response(JSON.stringify(state({ id: "A", status: "abandoned" })), { status: 200 });
+        return create();
+      };
+      const out = await startNewGame({
+        fetchFn: fn,
+        sleep: async () => undefined,
+        pendingAbandon: "A",
+        color: "white",
+        strength: 1400,
+        showGame: () => void seen.push("game shown"),
+        showStart: () => void seen.push("start state"),
+        showError: (e) => void seen.push(`error: ${e}`),
+      });
+      expect(out).toEqual({ pendingAbandon: null, state: null });
+      // Game A is no longer shown as playable: the start state comes first, then the error.
+      expect(seen.slice(0, 3)).toEqual(["POST /api/games/A/abandon", "POST /api/games", "start state"]);
+      expect(seen[3]).toMatch(/^error: /);
+      expect(seen).not.toContain("game shown");
+    });
+  }
+
+  it("a create that fails with no game to leave shows the error and changes nothing else", async () => {
+    const seen: string[] = [];
+    await startNewGame({
+      fetchFn: async () => new Response(JSON.stringify({ error: "No." }), { status: 400 }),
+      pendingAbandon: null,
+      color: "white",
+      strength: 1400,
+      showGame: () => void seen.push("game shown"),
+      showStart: () => void seen.push("start state"),
+      showError: (e) => void seen.push(`error: ${e}`),
+    });
+    expect(seen).toEqual(["error: No."]);
   });
 });
