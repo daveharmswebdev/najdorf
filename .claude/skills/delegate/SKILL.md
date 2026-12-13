@@ -39,6 +39,11 @@ gh issue edit <n> --add-label in-progress
 gh issue comment <n> --body "Started: <agent> is building this (brief <brief_id>)."
 ```
 
+The issue holds the implementation plan, as a record (Dave does not approve it; nothing waits for
+him). If the body has no `## Plan` section, add one before launching (see `/cycle` step 2). The
+brief is the same plan in the agent's form: write it from the issue's plan, and if the brief
+leaves anything out that the plan includes, say so on the issue.
+
 ## 4. Prepare the base
 
 - Commit anything the spoke depends on **first** (contract types, dependencies, config).
@@ -79,6 +84,10 @@ test carries the tag and exists at `head_sha`; every brief criterion is answered
      unproven until then.
   4. `brief_defects` and `contract_gaps` are *your* errors to fix.
 - Then the reviewer, for anything beyond a trivial change. Blocking findings mean another round.
+- After each round, comment on the issue in plain words: what the round produced, what the review
+  found, and what happens next (another round, landing, or parked). Anything the spoke left out,
+  changed from the old app, or reported as a finding you won't fix now becomes its own issue,
+  linked from that comment. The issue is the history of the work.
 - Round 2 on the same branch: fresh brief (`round + 1`, `base_sha` = the spoke's last commit),
   sent with SendMessage to the same spoke.
 - Then `/land <n>`.

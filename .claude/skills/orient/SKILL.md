@@ -43,7 +43,10 @@ CI on main: !`gh run list --branch main --limit 3`
 4. Read the last three merged PR descriptions. Pull out anything flagged (`amends-needed`,
    `contract_gaps`, `brief_defects`, findings, "follow-up") and check whether something tracks it.
 5. A criterion whose issue is open and not claimed, and whose criteria are all accepted, is
-   **ready**. One with a proposed criterion is **waiting for Dave**, not ready.
+   **ready**. One with a proposed criterion is **waiting for Dave**, not ready. An issue labelled
+   `verify` is shipped and **waiting for Dave's verification**, not ready. An open issue whose
+   latest comment from Dave (after a Verify comment) says something is wrong, and which has no
+   `verify` label, was **sent back**: list it first among the ready ones.
 
 ## Output (under 45 lines, this exact shape)
 
@@ -61,7 +64,8 @@ CI on main: !`gh run list --branch main --limit 3`
 
 **Landed recently:** #n title — what it proved, what it flagged, whether that is tracked
 
-**Ready now:** #n — criteria — one line each
+**Waiting for your verify:** #n — title — link to its Verify comment | none
+**Ready now:** #n — criteria — one line each (sent-back issues first, marked "sent back")
 **Unproven, by slice** (docs/plan.md section 11): for each slice with unproven criteria, its issue(s) or
 "no issue", whether its Needs-first slices have shipped, and criteria missing from its issue's Implements line.
 Criteria in no slice, listed separately (Dave assigns them).

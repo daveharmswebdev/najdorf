@@ -1,0 +1,32 @@
+{
+  "brief_id": "028-the-look-r2",
+  "agent": "app-agent",
+  "issue": 29,
+  "base_sha": "fcc9904",
+  "scratch_dir": "/private/tmp/claude-501/s/072210902323/scratchpad/028-the-look-r2",
+  "objective": "Round 2 on your branch (head fcc9904): harden the NFR-19 checks so they fail when the promise breaks in the ways the review found, without changing how the pages look. Six items, listed in contract. Every NFR-19.a–e evidence test stays named with its criterion; NFR-19.f stays effect none with your round-1 note.",
+  "criteria": [
+    "NFR-19.a",
+    "NFR-19.b",
+    "NFR-19.c",
+    "NFR-19.d",
+    "NFR-19.e",
+    "NFR-19.f"
+  ],
+  "contract": "Review 027 found 0 blocking, 0 major. Fix these (line numbers at fcc9904):\n\n1. apps/server/test/look.ts:59 splitStylesheet exempts everything between the token markers, so a rule (not a custom-property declaration) placed inside the tokens block can use any colour literal: probe inserting '.x { color: red; background: #fff; }' before /* tokens:end */ returned []. Make the tokens block hold only :root / @media (prefers-color-scheme: dark) :root custom-property declarations (and color-scheme), and fail otherwise; add a negative case.\n\n2. look.ts:36 misses CSS system colours (Canvas, CanvasText, etc.) and filter-derived colours. app.css uses filter: brightness() on button[type=submit]:hover (line 98) and .square:hover (line 110). Either replace those filters with token colours (preferred; add the hover tokens to the PAIRS list) or treat a colour-changing filter as a stray colour. Detect system colour keywords. Negative cases for both.\n\n3. look.ts:85 strayColoursInScript misses named colours passed through a variable, Object.assign(el.style, {...}) or el.style[\"color\"] = ...; strayColoursInHtml ignores <meta name=\"theme-color\" content=\"#...\">. Close these (a simple rule is fine: any string literal in a script that is exactly a CSS named colour, system colour, hex or colour function is stray, unless it is a var(--token)); negative cases.\n\n4. look.test.ts:20 hard-codes the files scanned. Glob apps/server/public/*.css and *.js, and every apps/server/src/*.ts that emits HTML, so a new file is checked automatically; the tokens-block rule applies to app.css (the one place); any other stylesheet must have no tokens block and no literal.\n\n5. look.test.ts:249 the NFR-19.d coverage test works on tokens, not on (fg, bg) combinations, and exempts any mark token used anywhere as a background. Make it check combinations: derive from the stylesheet, per rule, the colour token(s) and the background they sit on (declare the backgrounds per selector/context in the test when it cannot be derived), and require each derived combination to be in PAIRS (or DECORATIVE). A negative case with a stylesheet that adds an unlisted combination must fail.\n\n6. app.css:113-114: box-shadow paints the first shadow on top, so the translucent --board-last tint is painted over the 2px --board-last-ring; PAIRS measures the ring without the tint over it. Either reorder the shadows so the ring is on top, or measure the ring composited under the tint. Same for .square.selected.\n\nDo not change token values carried over from the old palette, routes, behaviour or the game API. Accepted, do not act on: unused --board-arrow token and the old hatch/notation/marker not carried over (look decisions for Dave). Issue #21 lines in app.js stay untouched.\n\nGate at fcc9904: pnpm test 366 passed (29 files), typecheck clean.",
+  "scope": [
+    "apps/**",
+    "render.yaml"
+  ],
+  "negative": [
+    "Do not edit files outside scope, docs, config, .github, root files or the lockfile.",
+    "No new dependencies."
+  ],
+  "rubric": [
+    "Each fix has a negative case that fails before the fix (red) and passes after, inside a test tagged with its criterion ([NFR-19.a] for 1-4, [NFR-19.d] for 5-6).",
+    "pnpm test and pnpm typecheck clean from the repo root.",
+    "files_changed lists every file changed in fcc9904..your head. Commit message names the criteria and #29."
+  ],
+  "concurrency": "Nothing else is running.",
+  "round": 2
+}
